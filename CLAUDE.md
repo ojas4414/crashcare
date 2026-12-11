@@ -4,7 +4,7 @@ Unstop Road Safety Hackathon 2027 · Theme 03: Emergency Care that Saves Crash V
 
 Deliverables: see docs/submission-guidelines.md. Idea doc due by end of Day 3 (safety net); PoC, video and deck by Day 8.
 
-Product: Alerts from several sources (NHAI VIDES, 112 calls, bystander/SMS, our camera detection on uncovered stretches) → human confirmation → capable-hospital matching → ambulance routing (OSRM) → shared 108/112, NHAI and hospital timeline (WebSocket dashboard). Built on ClearPath (FastAPI, WebSocket, Postgres/SQLite, Docker Compose) and the video-incident-platform detection pipeline.
+Product: Alerts from several sources (NHAI VIDES, 112 calls, our camera detection on uncovered stretches) → human confirmation → capable-hospital matching → ambulance routing (OSRM) → shared 108/112, NHAI and hospital timeline (WebSocket dashboard). Built on ClearPath (FastAPI, WebSocket, Postgres/SQLite, Docker Compose) and the video-incident-platform detection pipeline.
 
 ## Team and hierarchy
 Full team map and decision rights: `docs/agents/TEAM.md`. Short version:

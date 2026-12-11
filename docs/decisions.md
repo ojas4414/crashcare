@@ -106,3 +106,10 @@
 - **Options considered:** (1) keep the ClearPath README; (2) replace it, with disclosure (red-team recommendation).
 - **Reason:** The ClearPath README presented the wrong product and a claim that isn't CrashCare's.
 - **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Feasibility and pilot framing
+- **Decision:** Position CrashCare as decision support for the state 108 dispatcher. The recommended sponsor is the state health department (in Telangana, with the Aarogyasri Trust holding hospital/PM-RAHAT data); NHAI (ATMS, NHAI Care, 1033) and 112 ERSS are data partners. If the stretch is on the Project Sanjeevani corridor, the pilot is proposed through that programme. Pilot: Phase 0 hospital capability audit, then 3 months in shadow mode, with go/no-go criteria stated in advance (problem.md section 8.3). Costs are listed as sourced, ASSUMPTION or "to be quoted"; no prices are invented.
+- **Options considered:** (a) state health + 108 (chosen as sponsor); (b) NHAI: owns cameras and highway ambulances but no hospitals, and its rule says "nearest"; (c) 112 ERSS: police-led; (d) Sanjeevani corridor: fastest route to a pilot, but one corridor and NGO-implemented (used as the vehicle, not the owner).
+- **Reason:** The decision CrashCare improves (which hospital) belongs to the health system; detection and response time, which NHAI owns, are not our claim. Shadow mode is the honest answer to "is this simulated?".
+- **Owner:** road-safety-domain-lead (clinician to review the 8.3 safety criteria).
+- **Status:** Adopted by the domain lead; Ojas may override.
