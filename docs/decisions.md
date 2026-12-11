@@ -137,3 +137,19 @@
 - **Options considered:** do it with the Day 4 seed data; do it on Day 2.
 - **Reason:** It is the one measured, non-simulated fact, and the idea document is due on Day 3.
 - **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-12: Nakrekal hospital, Korlapahad wording, Sanjeevani wording, data fallback
+- **Decision:**
+  1. The Nakrekal 100-bed hospital with a trauma centre (inauguration scheduled 5 Sep 2026; only pre-inauguration news seen) gets tier "unverified" in `data/hospitals_nh65.csv`. The headline figure "on N of M km the nearest ED is not capable" is computed twice, with Nakrekal unverified (counts as not capable) and as capable, and both are reported in problem.md.
+  2. No claim that the Korlapahad centre left an unfilled gap unless a source shows it is still unfilled. E33 stays only as "planned, stalled in 2026 dispute".
+  3. Feasibility wording: "CrashCare is designed so it could plug into a Sanjeevani-style corridor." We have not seen how Sanjeevani selects hospitals, and nobody there has endorsed this.
+  4. If the PM-JAY empanelled list can't be downloaded within 20 minutes, use OpenStreetMap hospitals and check each one's emergency department from its website; unconfirmed tiers are "unverified". Never guess a tier.
+- **Options considered:** treat Nakrekal as capable (optimistic, unverified); treat it as not capable only (hides the uncertainty); report both (chosen).
+- **Reason:** One unverified hospital can change the headline figure, so the sensitivity is shown instead of picked.
+- **Owner:** Ojas (approved 2026-12-12). Supersedes the "complements" and "natural next corridor" wording in "Positioning relative to Project Sanjeevani".
+
+## 2026-12-12: NH-65 hospital data outcome (fallback used)
+- **Decision:** The PM-JAY / Aarogyasri list could not be downloaded within 20 minutes, so `data/hospitals_nh65.csv` uses OpenStreetMap hospitals. Headline figure, both versions (DERIVED): A (Nakrekal unverified) 150 of 150 km, trivially, since no tier is confirmed; B (Nakrekal capable) 90 of 150 km. Idea document states no single percentage; it cites the lack of published hospital capability data.
+- **Options considered:** quote 60%; quote a 0–100% range; state that capability is unpublished (chosen).
+- **Reason:** Only 5 of 5,467 capability fields are sourced; either number would mostly reflect audit coverage.
+- **Owner:** Ojas (approved 2026-12-12 as fallback rule); wording for the idea document is a recommendation.
