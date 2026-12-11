@@ -91,9 +91,9 @@ Use the tech-lead-architect subagent. Read CLAUDE.md, docs/problem.md, docs/deci
 Delegate the schemas and incident state machine to backend-distributed-systems, and a failure-mode table + SLOs (saved to docs/failure-modes.md) to sre-reliability. Log cross-component decisions in docs/decisions.md. No implementation code.
 ```
 
-**2.1b Pick the highway stretch (decided Day 1: Day 2, not Day 4)**
+**2.1b NH-65 segment and hospital data (stretch decided Day 1)**
 ```
-Use the road-safety-domain-lead subagent with the geospatial-routing-engineer subagent. Read CLAUDE.md and docs/problem.md. Recommend one 100–150 km national-highway stretch for the demo (candidates in docs/problem.md, e.g. NH-44 or NH-65 in Telangana): whether it has NHAI ATMS coverage, OSM road quality, how many hospitals and ambulance bases can be sourced, and any crash counts for the stretch or district (or say none exist). Give options and a recommendation; I'll pick. Record my pick in docs/decisions.md and docs/problem.md.
+Use the road-safety-domain-lead subagent with the geospatial-routing-engineer subagent. Read CLAUDE.md, docs/problem.md (sections 2.3, 2.6) and docs/decisions.md. Pick a 120–150 km segment of NH-65 from the Hyderabad ORR towards Kodad. List every hospital within 20 km of it (OpenStreetMap + PM-JAY empanelled list), tag the capability tier where known from a cited source (otherwise unknown, never guessed), and compute "on N of M km, the nearest ED is not capable", saying how unknown tiers were counted. Save to data/hospitals_nh65.csv and docs/problem.md. If the PM-JAY list can't be obtained, say so.
 ```
 
 **2.2 Review**

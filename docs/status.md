@@ -54,3 +54,4 @@ Not chosen: (1) `theme3/app.py` importing ClearPath's app; (2) an `include_route
 - Ojas: run the commands above and note the result here (pass/fail, build time).
 - Clone `video-platform` as the detection reference.
 - Tech lead: design `theme3/` as a separate service (option 3) in `docs/architecture.md`.
+- Domain lead (Day 2): pick the NH-65 segment, build `data/hospitals_nh65.csv` and the "nearest ED not capable" fact (`docs/COMMANDS.md` 2.1b).

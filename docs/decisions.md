@@ -113,3 +113,27 @@
 - **Reason:** The decision CrashCare improves (which hospital) belongs to the health system; detection and response time, which NHAI owns, are not our claim. Shadow mode is the honest answer to "is this simulated?".
 - **Owner:** road-safety-domain-lead (clinician to review the 8.3 safety criteria).
 - **Status:** Adopted by the domain lead; Ojas may override.
+
+## 2026-12-11: Demo stretch is NH-65, Hyderabad ORR towards Kodad
+- **Decision:** NH-65, Telangana section from the Hyderabad Outer Ring Road towards Kodad; a 120–150 km segment is picked in Day 2 work. NH-44 is rejected.
+- **Options considered:** (a) a segment of the Project Sanjeevani corridor on NH-44 (domain-lead recommendation); (b) NH-65.
+- **Reason:** Project Sanjeevani already runs an integrated trauma and rescue pilot on the 251 km Hyderabad–Adilabad stretch, so the baseline there is strong and the gain small.
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Positioning relative to Project Sanjeevani
+- **Decision:** CrashCare complements Project Sanjeevani: it is the capable-hospital matching and shared timeline layer a Sanjeevani-style corridor needs, and NH-65 is the natural next corridor. Recorded in problem.md section 8.1.
+- **Options considered:** (1) ignore it; (2) present CrashCare as an alternative; (3) present it as a complement.
+- **Reason:** Sanjeevani already covers alerting and pre-alerts; our claim is the destination decision.
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Pilot sponsor confirmed
+- **Decision:** State health department as sponsor, with NHAI and 112 as data partners. SaveLIFE Foundation / Project Sanjeevani is named as the reference model, not as a partner (no contact made). Supersedes the "propose the pilot through Sanjeevani" part of "Feasibility and pilot framing".
+- **Options considered:** state health + 108; NHAI; 112 ERSS; the Sanjeevani corridor programme.
+- **Reason:** The destination decision belongs to the health system.
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Day 2 hospital data task
+- **Decision:** The domain lead lists every hospital within 20 km of the chosen segment (OpenStreetMap + PM-JAY empanelled list), tags the capability tier where known, computes "on N of M km, the nearest ED is not capable", and saves it to `data/hospitals_nh65.csv` and `docs/problem.md`.
+- **Options considered:** do it with the Day 4 seed data; do it on Day 2.
+- **Reason:** It is the one measured, non-simulated fact, and the idea document is due on Day 3.
+- **Owner:** Ojas (approved 2026-12-11).
