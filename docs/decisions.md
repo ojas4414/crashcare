@@ -13,7 +13,7 @@
 - **Status:** Approved by Ojas, 2026-12-11.
 
 ## 2026-12-11: Positioning — capable-hospital matching + shared timeline
-- **Decision:** The headline is capable-hospital matching plus one shared incident timeline for 108/112, NHAI and the receiving hospital. Detection is one of several alert sources (NHAI VIDES alerts, 112 calls, bystander/SMS, our own camera detection for stretches without coverage) and stays in the demo. Novelty line: NHAI's ambulance guidelines and PM-RAHAT's 112 flow both direct victims to the *nearest* (designated) hospital; we route seriously injured victims to the nearest *capable* one.
+- **Decision:** The headline is capable-hospital matching plus one shared incident timeline for 108/112, NHAI and the receiving hospital. Detection is one of several alert sources (NHAI VIDES alerts, 112 calls, bystander/SMS, our own camera detection for stretches without coverage) and stays in the demo. Novelty line: NHAI's ambulance guidelines and PM-RAHAT's 112 flow both direct victims to the *nearest* (designated) hospital; we route seriously injured victims to the nearest *capable* one. *(Novelty line sharpened and sourced later the same day; see "Novelty wording and source".)*
 - **Options considered:**
   1. **Detection as the headline.** Rejected: NHAI VIDES/ATMS already detects incidents and alerts ambulances on national highways.
   2. **Detection-agnostic, no camera in the demo.** Rejected: most honest but least visual, and drops the existing pipeline.
@@ -57,3 +57,52 @@
   - The 60-min cap follows NICE NG39. The 30/20-min caps and the 10/15-min designation margins are ASSUMPTION (clinician-proposed) and are swept in the simulation.
 - **Owner:** trauma-ems-clinician.
 - **Status:** Proposed; Ojas to confirm. Dispatch-optimisation-or to agree the designation margins before Day 5.
+- **Update:** Tiers confirmed by Ojas, 2026-12-11, with the T1 neurosurgery preference out of v1 (see "Hospital tiers confirmed" below).
+
+## 2026-12-11: Novelty wording and source
+- **Decision:** Keep "nearest designated". Novelty line: "NHAI says take victims to the nearest hospital; PM-RAHAT/112 points to the nearest designated hospital, and 'designated' means AB PM-JAY empanelment or NHA designation (a payment status), not trauma capability. We define 'capable', route seriously injured victims to the nearest capable hospital, and measure it." Used in CLAUDE.md, README and problem.md.
+- **Options considered:** (1) "nearest designated", per the primary source; (2) "nearest suitable", per the red-team review (Day 1, section 4 item 1).
+- **Reason:** The primary source is the PIB press release PRID=2228172 (14 Feb 2026): "dial 112 to obtain details of the nearest designated hospital". "Nearest suitable" is a secondary paraphrase (Autocar India, 16 Feb 2026). Designation is AB PM-JAY empanelment (hospitals not empanelled can be designated under NHA guidelines), a payment status that says nothing about trauma capability. The red-team review carries a correction note.
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Night is a reporting slice, not the problem boundary
+- **Decision:** The problem covers all hours; night (18:00–06:00) is reported as a key slice of the results. A1 (longer night reporting delay) stays an assumption.
+- **Options considered:** (1) night as the boundary, stated as a hypothesis; (2) all hours with night as a slice (red-team recommendation).
+- **Reason:** The night focus rests on unmeasured A1 and one single-centre association (E5), and the referral harm that the strongest evidence supports is not specific to night.
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Hospital tiers confirmed; neurosurgery out of v1
+- **Decision:** The clinician's T0–T3 tiers and routing rule are confirmed. The T1 (24x7 neurosurgery) preference is out of v1; neurosurgery stays as a seed-data field.
+- **Options considered:** (1) full rule including the T1 head-injury preference; (2) T2+ as the single capable target in v1 (red-team recommendation).
+- **Reason:** One fewer assumption (head-injury fraction) and one fewer routing branch for a 9-day build, without losing the data for later.
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Highway stretch chosen on Day 2
+- **Decision:** Pick the demo stretch on Day 2 instead of Day 4, so the idea document (due end of Day 3) can name it.
+- **Options considered:** (1) Day 4, with the seed data; (2) Day 2 (red-team recommendation).
+- **Reason:** The idea document's "road users and place" point needs a named stretch.
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Scope cuts
+- **Decision:** Accept the red team's cuts. The bystander web app, SMS gateway and offline crew app move to Future work. Keep 2 detection rules, a simple ambulance state model, and move the simulator to Day 5.
+- **Options considered:** (1) the full plan in `docs/COMMANDS.md`; (2) the red-team cut list (Day 1 review, section 6).
+- **Reason:** One builder, 9 days. The cut items add no simulated minutes, and the simulator drives the 25 Impact marks.
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Architecture option 3, separate lightweight service
+- **Decision:** CrashCare is a separate lightweight service in `theme3/`; no torch/xgboost is needed to run the demo. It reuses ClearPath's dashboard and WebSocket code, with disclosure. Detection runs offline on recorded clips and its outputs ship as JSON.
+- **Options considered:** (1) `theme3/app.py` imports ClearPath's app; (2) one `include_router` line in `main.py`; (3) separate service (see `docs/status.md`, Day 1 baseline check).
+- **Reason:** PoC marks depend on a clean run from the ZIP, and the CrashCare demo uses none of the congestion models (red-team recommendation).
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: Counter-metric M3
+- **Decision:** Add M3 = crash → first hospital (`T_hosp1 − T0`), reported next to M2 in every table and arm.
+- **Options considered:** (1) M2 only; (2) M2 with M3 beside it (red-team recommendation).
+- **Reason:** Bypassing the nearest hospital delays the start of any hospital care; M2 cannot show that harm by construction.
+- **Owner:** Ojas (approved 2026-12-11).
+
+## 2026-12-11: README replaced; ClearPath content moved to prior work
+- **Decision:** Replace the README with a CrashCare README using the 8 official sections (placeholders for now). Move ClearPath's README to `docs/prior-work.md` under "Prior work, reused with disclosure". Remove the hackathon badge and the congestion-impact claim completely.
+- **Options considered:** (1) keep the ClearPath README; (2) replace it, with disclosure (red-team recommendation).
+- **Reason:** The ClearPath README presented the wrong product and a claim that isn't CrashCare's.
+- **Owner:** Ojas (approved 2026-12-11).

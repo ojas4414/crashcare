@@ -5,6 +5,8 @@
 **Reviewed:** `docs/problem.md` (main document), measured against `docs/submission-guidelines.md`. Context files: `CLAUDE.md`, `docs/decisions.md`, `docs/status.md`, `docs/agents/TEAM.md`, `docs/COMMANDS.md`, `README.md`. `docs/architecture.md` and `docs/failure-modes.md` exist but are empty. `theme3/` is empty.
 **Spot-checked against sources:** E4 (Dharap 2017), E11 (Deccan Chronicle, NHAI 10-minute rule), E12 (Autocar India, PM-RAHAT), plus all DERIVED arithmetic in E1/E24.
 
+> **Correction (Ojas, 2026-12-11), applies to verdict line 3, section 4 item 1, section 5 and section 8 item 1.** "Nearest designated" is correct. The primary source, PIB press release PRID=2228172 (14 Feb 2026), says victims or bystanders can "dial 112 to obtain details of the nearest designated hospital". "Nearest suitable" is a secondary paraphrase (Autocar India, 16 Feb 2026). "Designated" means AB PM-JAY empanelment (or NHA designation), a payment status, not trauma capability. The novelty line is kept and sharpened; see `docs/decisions.md`, "Novelty wording and source". The rest of the review is unchanged.
+
 ---
 
 ## 0. Verdict in five lines

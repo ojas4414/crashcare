@@ -35,6 +35,6 @@ Full team map and decision rights: `docs/agents/TEAM.md`. Short version:
 - PM-RAHAT (formerly the Cashless Treatment of Road Accident Victims Scheme, 2025), launched 13 Feb 2026: up to ₹1.5 lakh per victim for up to 7 days at designated hospitals; non-designated hospitals stabilise only. Integrated with 112 ERSS and eDAR; 112 callers are told the nearest designated hospital.
 - NHAI (Aug 2026): ambulances must reach crashes within 10 km in 10 minutes; its guidelines say take victims to the nearest hospital within 1 hour.
 - NHAI VIDES cameras detect incidents and alert ambulances; slated every 10 km.
-- Our novelty: NHAI guidelines and the PM-RAHAT 112 flow send victims to the *nearest* (designated) hospital; we route seriously injured victims to the nearest *capable* one.
+- Our novelty: NHAI says take victims to the nearest hospital; PM-RAHAT/112 points to the nearest designated hospital, and "designated" means AB PM-JAY empanelment or NHA designation (a payment status), not trauma capability. We define "capable", route seriously injured victims to the nearest capable hospital, and measure it. (Source for 112: PIB press release PRID=2228172, 14 Feb 2026.)
 - 108 ambulance service is run by state public-private partnerships; integrate with it, don't replace it.
 - Primary metric: minutes from crash to dispatch, and from crash to arrival at a *capable* hospital (simulated, with and without the system).

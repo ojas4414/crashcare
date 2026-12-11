@@ -87,8 +87,13 @@ Update docs/problem.md with these decisions of mine: <your changes>. Append each
 
 **2.1 Tech lead designs, consulting backend + SRE**
 ```
-Use the tech-lead-architect subagent. Read CLAUDE.md, docs/problem.md, docs/decisions.md and the existing ClearPath code. Produce docs/architecture.md (one page): components, data flow from crash to dashboard, what's reused from ClearPath vs new in theme3/, and the interface contracts: CrashEvent, Incident (with state machine and timestamps), Ambulance, Hospital, Assignment, eta_matrix(sources, targets), route(a, b), assign(incident, ambulances, hospitals, eta_matrix).
+Use the tech-lead-architect subagent. Read CLAUDE.md, docs/problem.md, docs/decisions.md and the existing ClearPath code. Produce docs/architecture.md (one page) for option 3 (decided Day 1): CrashCare is a separate lightweight service in theme3/ with no torch/xgboost needed to run the demo, reusing ClearPath's dashboard and WebSocket code with disclosure; detection runs offline on recorded clips and ships JSON. Cover components, data flow from crash to dashboard, what's reused from ClearPath vs new in theme3/, and the interface contracts: CrashEvent, Incident (with state machine and timestamps), Ambulance, Hospital, Assignment, eta_matrix(sources, targets), route(a, b), assign(incident, ambulances, hospitals, eta_matrix).
 Delegate the schemas and incident state machine to backend-distributed-systems, and a failure-mode table + SLOs (saved to docs/failure-modes.md) to sre-reliability. Log cross-component decisions in docs/decisions.md. No implementation code.
+```
+
+**2.1b Pick the highway stretch (decided Day 1: Day 2, not Day 4)**
+```
+Use the road-safety-domain-lead subagent with the geospatial-routing-engineer subagent. Read CLAUDE.md and docs/problem.md. Recommend one 100–150 km national-highway stretch for the demo (candidates in docs/problem.md, e.g. NH-44 or NH-65 in Telangana): whether it has NHAI ATMS coverage, OSM road quality, how many hospitals and ambulance bases can be sourced, and any crash counts for the stretch or district (or say none exist). Give options and a recommendation; I'll pick. Record my pick in docs/decisions.md and docs/problem.md.
 ```
 
 **2.2 Review**
@@ -106,7 +111,7 @@ I approve the architecture with these changes: <changes>. Use the backend-distri
 ## Day 3 — Sun 13 Dec · Crash detection v0
 
 ```
-Use the ml-cv-engineer subagent. Read CLAUDE.md, docs/problem.md (severity scale) and docs/architecture.md (CrashEvent). Look at ../video-platform's detection pipeline. Propose the smallest working crash detector: pretrained YOLO-family detector + tracker + event rules (sudden stop, trajectory intersection, vehicle stopped in lane, two-wheeler down, person on carriageway). Output CrashEvent JSON with severity_hint and confidence.
+Use the ml-cv-engineer subagent. Read CLAUDE.md, docs/problem.md (severity scale) and docs/architecture.md (CrashEvent). Look at ../video-platform's detection pipeline. Propose the smallest working crash detector, run offline on recorded clips: pretrained YOLO-family detector + simple tracker + 2 event rules only (decided Day 1; pick the 2 with the best recall/false-alarm trade-off, e.g. vehicle stopped in lane after a sudden stop, two-wheeler/person down on the carriageway). Output CrashEvent JSON files with severity (P2 or UNKNOWN only, per docs/problem.md 2.3) and confidence; the demo replays these JSON outputs. Time-box to 1 day; if it isn't working by end of day, fall back to replaying pre-labelled events, disclosed as such.
 Also set up eval/: folder layout, a results table format (recall, false alarms per camera-hour, detection latency), and a hard_cases/ log. List the public clips I should collect (crash + normal traffic, day/night/rain).
 Give me the plan and file layout first. I'll write the structure; then fix specific bugs only.
 ```
@@ -121,10 +126,10 @@ Use the ml-cv-engineer subagent. File: <path>. Problem: <what happens vs what sh
 ## Day 4 — Mon 14 Dec · Routing + seed data + end-to-end skeleton
 
 ```
-Use the geospatial-routing-engineer subagent. Read CLAUDE.md and docs/architecture.md. Add an OSRM service to docker-compose.yml using the Geofabrik southern-zone or Telangana extract (car profile, MLD pipeline). Write theme3 wrappers for eta_matrix (OSRM table service) and route, with a straight-line fallback that is flagged as an estimate. Document ETA assumptions in docs/architecture.md.
+Use the geospatial-routing-engineer subagent. Read CLAUDE.md and docs/architecture.md. Add an OSRM service to theme3's own compose file (don't edit ClearPath's docker-compose.yml) using the Geofabrik southern-zone or Telangana extract (car profile, MLD pipeline). Write theme3 wrappers for eta_matrix (OSRM table service) and route, with a straight-line fallback that is flagged as an estimate. Document ETA assumptions in docs/architecture.md.
 ```
 ```
-Use the trauma-ems-clinician subagent and then the geospatial-routing-engineer subagent: create seed data for a demo corridor (<e.g. NH-65 Hyderabad–Suryapet>): 8–12 hospitals with the capability fields from docs/problem.md, and 6–10 ambulance bases. Mark clearly in the file which values are real and which are illustrative.
+Use the trauma-ems-clinician subagent and then the geospatial-routing-engineer subagent: create seed data for the demo stretch chosen on Day 2 (see docs/decisions.md): 8–12 hospitals with the capability fields from docs/problem.md, and 6–10 ambulance bases. Mark clearly in the file which values are real and which are illustrative.
 ```
 ```
 Use the tech-lead-architect subagent: get the demo path working end to end with fakes where needed — fake CrashEvent → incident → assignment → route → WebSocket message. Delegate pieces to the owning engineers. Report what's real vs faked. Commit: "Day 4: end-to-end skeleton".
@@ -132,10 +137,13 @@ Use the tech-lead-architect subagent: get the demo path working end to end with 
 
 ---
 
-## Day 5 — Tue 15 Dec · Dispatch logic + mid-build review
+## Day 5 — Tue 15 Dec · Dispatch logic + impact simulation + mid-build review
 
 ```
-Use the dispatch-optimisation-or subagent. Read CLAUDE.md, docs/problem.md (hospital-choice rule) and docs/architecture.md. Implement assign() in theme3/: pick ambulance + hospital by survival-oriented rules (nearest capable designated hospital for P1 within a time cap, else stabilise + flag transfer), include a simple coverage check before sending the last free ambulance in a zone, and return a human-readable reason. Model ambulance states (free, en route, at scene, transporting, at hospital, returning).
+Use the dispatch-optimisation-or subagent. Read CLAUDE.md, docs/problem.md (section 2.3 tiers and routing rule) and docs/architecture.md. Implement assign() in theme3/: pick ambulance + hospital by the confirmed rule (nearest T2+ hospital within the bypass caps, else nearest T3+ with transfer_flag and pre-alert; designated hospital preferred only within the same tier; no T1 preference in v1), and return a human-readable reason. Use a simple ambulance state model (free/busy).
+```
+```
+Use the dispatch-optimisation-or subagent. Build the with-vs-without simulation described in docs/problem.md section 2.4 (paired Monte Carlo; SimPy is fine) for the Day 2 stretch: the 4 arms, OSRM travel times from the ETA matrix, the swept assumptions. Output distributions (not just means) of M1 crash→dispatch, M2 crash→capable hospital and M3 crash→first hospital side by side, with night as a slice, plus sensitivity runs. Save charts and a table to docs/impact/. Label everything as simulated.
 ```
 ```
 Use the trauma-ems-clinician subagent to review assign() and its reasons for medical correctness. Then use the red-team-judge subagent for a mid-build review of the whole repo vs docs/problem.md; save to docs/reviews/day5-midbuild.md.
@@ -149,27 +157,23 @@ Use the trauma-ems-clinician subagent to review assign() and its reasons for med
 Use the control-room-ux subagent. Read CLAUDE.md, docs/architecture.md and the existing ClearPath dashboard. Wireframe (as markdown/ASCII) the dispatcher screen (incident queue | map | incident card with recommendation + reason + confirm/override + 5-item checklist) and the hospital incoming-patient screen. Show me before building.
 ```
 ```
-Go. Build the new panels as separate components on top of the ClearPath dashboard shell, fed by the WebSocket channel. Show data age on every live value; never use colour as the only signal. Commit: "Day 6: control-room dashboard".
+Go. Build the new panels in theme3/, reusing ClearPath's dashboard and WebSocket code (disclosed in the README), fed by CrashCare's own WebSocket channel. Show data age on every live value; never use colour as the only signal. Commit: "Day 6: control-room dashboard".
 ```
 
 ---
 
-## Day 7 — Thu 17 Dec · Bystander/SMS fallback + reliability
+## Day 7 — Thu 17 Dec · Reliability + buffer
 
+The bystander web app, SMS gateway and offline crew app were cut on Day 1 (see Future work). Use the spare time as buffer for Days 4–6.
 ```
-Use the mobile-low-connectivity subagent. Build: (1) a one-screen mobile web page for bystander SOS (auto location, 3 big questions, optional photo, Good Samaritan reassurance, "also call 108"), (2) an SMS webhook/simulator endpoint with a compact format, (3) a crew status page with offline queueing and idempotent sync. All become CrashEvents via the existing API.
-```
-```
-Use the sre-reliability subagent. Read docs/failure-modes.md. Add health checks, a system-health panel, the unacknowledged-P1 escalation chain, structured logs with incident_id and timestamps, and OSRM-down / detector-down degradation. Script one failure scenario for the demo. Commit: "Day 7: SOS, SMS, reliability".
+Use the sre-reliability subagent. Read docs/failure-modes.md. Add health checks, a system-health panel, structured logs with incident_id and timestamps, and one degradation: OSRM down → flagged straight-line ETA. Script that failure scenario for the demo. Commit: "Day 7: reliability".
 ```
 
 ---
 
-## Day 8 — Fri 18 Dec · Impact simulation + demo
+## Day 8 — Fri 18 Dec · Impact write-up + demo
 
-```
-Use the dispatch-optimisation-or subagent. Build the with-vs-without discrete-event simulation (SimPy is fine) for the demo corridor: crash arrivals, detection delay with our system vs bystander-only reporting at night, false alarms consuming ambulances, OSRM travel times. Output distributions (not just means) of crash→dispatch, crash→scene, crash→capable hospital, plus sensitivity runs on reporting delay, detector recall and fleet size. Save charts and a table to docs/impact/. Label everything as simulated.
-```
+The simulation is built on Day 5. Re-run it here with the final seed data and detection numbers.
 ```
 Use the road-safety-domain-lead subagent to write the impact section and limitations for the README from docs/impact/. Then use the red-team-judge subagent to review the demo flow, the impact claims and the privacy story; save to docs/reviews/day8-demo.md.
 ```
@@ -186,6 +190,14 @@ Use the tech-lead-architect subagent to freeze integration: run the stack from a
 Use the red-team-judge subagent to run the final pre-submit checklist from its file: README, architecture diagram, demo video length vs official limit, clean-clone setup, limitations section, and a disclosure section listing what came from ClearPath / video-platform (see git diff clearpath-baseline --stat) vs what was built 11–19 Dec. Save to docs/reviews/day9-final.md.
 ```
 Submit on Unstop.
+
+---
+
+## Future work (cut from v1 on Day 1; see docs/decisions.md)
+- Bystander SOS web app (auto location, 3 questions, optional photo, Good Samaritan reassurance, "also call 108").
+- SMS gateway / webhook with a compact format.
+- Offline-first crew app with queued, idempotent sync.
+- More detection rules, ambulance six-state model and coverage check, T1 neurosurgery preference, unacknowledged-P1 escalation chain.
 
 ---
 
