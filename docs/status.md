@@ -55,3 +55,7 @@ Not chosen: (1) `theme3/app.py` importing ClearPath's app; (2) an `include_route
 - Clone `video-platform` as the detection reference.
 - Tech lead: design `theme3/` as a separate service (option 3) in `docs/architecture.md`.
 - Domain lead (Day 2): pick the NH-65 segment, build `data/hospitals_nh65.csv` and the "nearest ED not capable" fact (`docs/COMMANDS.md` 2.1b).
+- 2026-12-12 tech-lead-architect: wrote the architecture and interface contracts (docs/architecture.md); confirmed by Ojas
+- 2026-12-12 road-safety-domain-lead: drafted tier-overlay banner wording and overlay rules (docs/problem.md 2.6)
+- 2026-12-12 trauma-ems-clinician: approved the banner with changes (stronger wording, "assumed Tn" labels, 9 hospitals) (docs/problem.md 2.6)
+- 2026-12-12 main: created data/hospital_tier_overlay.csv (9 assumed tiers) and docs/eval-clips.md (no clips yet)

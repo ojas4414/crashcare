@@ -178,3 +178,10 @@
 - **Options considered:** one combined document; separate documents with `architecture.md` frozen (chosen).
 - **Reason:** Keeps the confirmed architecture stable and each owner's file separate.
 - **Owner:** Ojas (approved 2026-12-12).
+
+## 2026-12-12: Overlay wording clinician-approved; overlay file created
+- **Decision:** Banner strengthened to "not a rating of any hospital, not for real dispatch". Tiers are always shown as "assumed Tn". The overlay has 9 hospitals, no T1 or T0: Kamineni LB Nagar set to T2 (no neurosurgery claim), Mother Teresa Orthopaedic dropped (a specialty hospital, so any tier reads as a judgment), Nakrekal T3 with ED assumed yes. Basis uses fixed "Assumed for demo" wording, never "likely". `data/hospital_tier_overlay.csv` created from these rules; the real hospital file is untouched.
+- **Options considered:** 10 hospitals with a T1 and a named specialty hospital (domain-lead draft); 9 hospitals without them (clinician).
+- **Reason:** A named hospital next to a tier can be read as a judgment on a real facility; the overlay exists only so matching can be demonstrated.
+- **Owner:** trauma-ems-clinician; Ojas to confirm the dropped hospital and the count of 9.
+- **Status:** Proposed; Ojas to confirm.
