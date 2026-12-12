@@ -108,65 +108,81 @@ I approve the architecture with these changes: <changes>. Use the backend-distri
 
 ---
 
-## Day 3 — Sun 13 Dec · Crash detection v0
+## Day 3 — Sun 13 Dec · Idea document first, then the core service
+
+Order matters: the idea document is the safety net, so it comes first. Ground rules from Day 2 (docs/decisions.md "Day 2 review cuts and fixes"): SQLite only, no Stage-2, no breaker or live OSRM client, client-driven demo clock, no replay-run table, no 409 UI.
+
+**3.1 Idea document (8 official points), submit it**
+```
+Use the road-safety-domain-lead subagent. Read CLAUDE.md, docs/submission-guidelines.md and docs/problem.md (section 9 maps the 8 points). Write docs/idea-document.md covering the 8 required points: Theme, Problem (the 50-word statement), Road users and place (NH-65 stretch), Solution (the five-step flow; diagram from docs/architecture.md), Novelty (the approved line), Expected impact (mechanism, M1/M2/M3, decomposition; no preliminary numbers; "SIMULATED results by Day 8"), Evidence (sourced rows only; the NH-65 hospital capability gap is stated as "unpublished", no single N-of-M-km percentage), Feasibility (who deploys, cost lines "to be quoted", shadow-mode pilot). Mark every number sourced, ASSUMPTION, DERIVED or SIMULATED. No claims about detection accuracy.
+```
+Then you read it, export it, and submit it on Unstop before moving on. Then:
+```
+Use the red-team-judge subagent to review docs/idea-document.md against docs/submission-guidelines.md; return the text and I'll save it to docs/reviews/day3-idea-doc.md.
+```
+
+**3.2 Core service skeleton** (tech-lead delegates to backend; Ojas owns the structure; show the plan first)
+```
+Use the backend-distributed-systems subagent. Read CLAUDE.md, docs/decisions.md, docs/architecture.md (including Amendments v1.1), docs/architecture-backend.md. Propose the minimal file layout under theme3/ and the plan for: contracts.py (plain dicts, hand validation), db.py (SQLite only, 2 s busy timeout), the t3_ tables that remain after the cuts, incidents.py (state machine with idempotent transitions and the timestamps for M1/M2/M3), hub.py (two channels, seq, heartbeat, bounded queues), app.py on port 8100, replay.py (event_id idempotency, POST /t3/demo/reset), a handoff stub row. Plan first; after I say "go", make the edits. Operator view carries alert level P1/P2/P3/UNKNOWN only: no clinical detail, no `serious`.
+```
+
+**3.3 Detection v0 (time-boxed to the end of Day 3)**
+```
+Use the ml-cv-engineer subagent. Read CLAUDE.md, docs/problem.md section 2.3 (camera can only set P2 or UNKNOWN), docs/eval-clips.md and docs/architecture.md. Clone ../video-platform and record its origin, licence and commit in docs/eval-clips.md. Propose the smallest offline detector: pretrained detector + simple tracker + 2 event rules, run on recorded clips, emitting CrashEvent JSON for the replay. Clips: only own or synthetic clips may be shown in the demo and video; list every clip with source and licence in docs/eval-clips.md and run theme3/scripts/check_clips.py. Plan first.
+```
+**Decision at the end of Day 3:** if there is no own, synthetic or confirmed clip, detection is replayed JSON only, the README says "detection not evaluated; recall and false-alarm rate not measured", and the S3 claim is removed everywhere.
+
+Commit: "Day 3: idea document, core service skeleton".
+
+---
+
+## Day 4 — Mon 14 Dec · ETA matrix, rules, end-to-end skeleton, README draft
 
 ```
-Use the ml-cv-engineer subagent. Read CLAUDE.md, docs/problem.md (severity scale) and docs/architecture.md (CrashEvent). Look at ../video-platform's detection pipeline. Propose the smallest working crash detector, run offline on recorded clips: pretrained YOLO-family detector + simple tracker + 2 event rules only (decided Day 1; pick the 2 with the best recall/false-alarm trade-off, e.g. vehicle stopped in lane after a sudden stop, two-wheeler/person down on the carriageway). Output CrashEvent JSON files with severity (P2 or UNKNOWN only, per docs/problem.md 2.3) and confidence; the demo replays these JSON outputs. Time-box to 1 day; if it isn't working by end of day, fall back to replaying pre-labelled events, disclosed as such.
-Also set up eval/: folder layout, a results table format (recall, false alarms per camera-hour, detection latency), and a hard_cases/ log. List the public clips I should collect (crash + normal traffic, day/night/rain).
-Give me the plan and file layout first. I'll write the structure; then fix specific bugs only.
+Use the geospatial-routing-engineer subagent. Read CLAUDE.md, docs/architecture.md (Amendments v1.1) and data/hospital_tier_overlay.csv. Build the precomputed ETA matrix (crash points P000..P149, ambulance bases, overlay hospitals plus any hospital with a sourced ED, and hospital-to-hospital ETAs for the transfer leg) with OSRM once, offline, shipped as theme3/data/eta_matrix.json. eta.py reads the matrix first and otherwise falls back to a straight-line estimate flagged ESTIMATE; no live OSRM client, no circuit breaker. Add the matrix_off fault flag behind CRASHCARE_DEMO=1. Document the ETA assumptions.
 ```
-
-When you hit a bug:
 ```
-Use the ml-cv-engineer subagent. File: <path>. Problem: <what happens vs what should>. Error/log: <paste>. Fix only this with a minimal diff. Don't rewrite the file.
+Use the dispatch-optimisation-or subagent. Read CLAUDE.md, docs/problem.md 2.3-2.4 and docs/architecture.md. Write rules.py with the shared pure function returning M2 and M3 for "nearest then transfer" vs "direct" for one incident and scene point, and assign() (memoise or split the destination choice so sweeps are fast), with the human-readable reason. Plan first.
+```
+```
+Use the tech-lead-architect subagent: get the end-to-end path working with fakes where needed (replayed CrashEvent JSON -> incident -> operator confirm -> assign -> timeline over WebSocket), and report what is real vs faked. Commit: "Day 4: end-to-end skeleton".
+```
+```
+Use the road-safety-domain-lead subagent to draft README sections 1, 2 and 5 plus the "Prior work and reuse" table (what is copied and adapted from ClearPath, with commit hash, vs rewritten, vs new), the tier banner and the limitations list (no real authentication, no escalation, no 108 integration, assumed tiers, free-flow ETAs, detection status). Sections 3, 4, 6, 7 stay placeholders.
 ```
 
 ---
 
-## Day 4 — Mon 14 Dec · Routing + seed data + end-to-end skeleton
+## Day 5 — Tue 15 Dec · Simulator and report, mid-build review
 
 ```
-Use the geospatial-routing-engineer subagent. Read CLAUDE.md and docs/architecture.md. Add an OSRM service to theme3's own compose file (don't edit ClearPath's docker-compose.yml) using the Geofabrik southern-zone or Telangana extract (car profile, MLD pipeline). Write theme3 wrappers for eta_matrix (OSRM table service) and route, with a straight-line fallback that is flagged as an estimate. Document ETA assumptions in docs/architecture.md.
+Use the dispatch-optimisation-or subagent. Read CLAUDE.md, docs/problem.md 2.4 and docs/architecture.md. Build the simulator in theme3/simulator/ on rules.py and assign() (the four arms, sweeps, common random numbers; the alert level for phone-reported crashes is a parameter). The report shows the gain as a function of p and of three overlay scenarios (shipped, all nearest-ED capable, pessimistic); it prints the overlay file hash, the break-even D and p, and states who chose the tiers. M3 is reported next to M2; night is a slice. Never print a single headline gain. Stamp every table "SIMULATED, assumed tiers (9 hospitals)". Save to docs/impact/.
 ```
 ```
-Use the trauma-ems-clinician subagent and then the geospatial-routing-engineer subagent: create seed data for the demo stretch chosen on Day 2 (see docs/decisions.md): 8–12 hospitals with the capability fields from docs/problem.md, and 6–10 ambulance bases. Mark clearly in the file which values are real and which are illustrative.
-```
-```
-Use the tech-lead-architect subagent: get the demo path working end to end with fakes where needed — fake CrashEvent → incident → assignment → route → WebSocket message. Delegate pieces to the owning engineers. Report what's real vs faked. Commit: "Day 4: end-to-end skeleton".
+Use the trauma-ems-clinician subagent to review assign() reasons and the simulator report wording for medical correctness. Then use the red-team-judge subagent for a mid-build review of the repo vs docs/problem.md; I'll save its text to docs/reviews/day5-midbuild.md.
 ```
 
 ---
 
-## Day 5 — Tue 15 Dec · Dispatch logic + impact simulation + mid-build review
+## Day 6 — Wed 16 Dec · Dashboard and hospital screen
 
 ```
-Use the dispatch-optimisation-or subagent. Read CLAUDE.md, docs/problem.md (section 2.3 tiers and routing rule) and docs/architecture.md. Implement assign() in theme3/: pick ambulance + hospital by the confirmed rule (nearest T2+ hospital within the bypass caps, else nearest T3+ with transfer_flag and pre-alert; designated hospital preferred only within the same tier; no T1 preference in v1), and return a human-readable reason. Use a simple ambulance state model (free/busy).
+Use the control-room-ux subagent. Read CLAUDE.md, docs/architecture.md (Amendments v1.1) and the ClearPath dashboard for patterns only. Wireframe (markdown/ASCII) the dispatcher decision screen: incident queue, an SVG polyline map with no tiles and no external libraries, the nearest vs recommended hospital with the ETA difference and reason, the "nearest then transfer" vs "direct" comparison with M3 shown next to M2, the unconfirmed-alert colours (amber 60 s, red 120 s), the banner and 3 health chips (ETA SOURCE, TIERS: ASSUMED, LIVE/STALE); and the hospital Stage-1 screen (ETA, level, mechanism, possible-transfer flag). The demo has two cases, one where the rule bypasses the nearest hospital and one where it says "go to nearest, flag transfer". Show me before building.
 ```
 ```
-Use the dispatch-optimisation-or subagent. Build the with-vs-without simulation described in docs/problem.md section 2.4 (paired Monte Carlo; SimPy is fine) for the Day 2 stretch: the 4 arms, OSRM travel times from the ETA matrix, the swept assumptions. Output distributions (not just means) of M1 crash→dispatch, M2 crash→capable hospital and M3 crash→first hospital side by side, with night as a slice, plus sensitivity runs. Save charts and a table to docs/impact/. Label everything as simulated.
-```
-```
-Use the trauma-ems-clinician subagent to review assign() and its reasons for medical correctness. Then use the red-team-judge subagent for a mid-build review of the whole repo vs docs/problem.md; save to docs/reviews/day5-midbuild.md.
+Go. Build in theme3/static/, fed by CrashCare's WebSocket channels, with durations from the demo clock labelled "simulated". Commit: "Day 6: dashboard".
 ```
 
 ---
 
-## Day 6 — Wed 16 Dec · Dashboard
+## Day 7 — Thu 17 Dec · Failure demo, checks, clean-ZIP run, README, FREEZE
 
+Freeze at the end of today; Day 8 morning is for fixes only.
 ```
-Use the control-room-ux subagent. Read CLAUDE.md, docs/architecture.md and the existing ClearPath dashboard. Wireframe (as markdown/ASCII) the dispatcher screen (incident queue | map | incident card with recommendation + reason + confirm/override + 5-item checklist) and the hospital incoming-patient screen. Show me before building.
+Use the sre-reliability subagent. Read docs/failure-modes.md and docs/architecture.md (Amendments v1.1). Implement only what the cuts kept: the matrix_off fault flag and the ESTIMATE badge, /t3/health (about 5 fields), the 3 SLO gates (S-1 event to screen, S-2 confirm to proposal, S-6 DB-outage invariant) measured with n reported, and the snapshot purge test. Run theme3/scripts/check_clips.py and theme3/scripts/check_firewall.py. Do the clean-ZIP run (docs/failure-modes.md checklist) on a second machine this morning, not at the end.
 ```
 ```
-Go. Build the new panels in theme3/, reusing ClearPath's dashboard and WebSocket code (disclosed in the README), fed by CrashCare's own WebSocket channel. Show data age on every live value; never use colour as the only signal. Commit: "Day 6: control-room dashboard".
-```
-
----
-
-## Day 7 — Thu 17 Dec · Reliability + buffer
-
-The bystander web app, SMS gateway and offline crew app were cut on Day 1 (see Future work). Use the spare time as buffer for Days 4–6.
-```
-Use the sre-reliability subagent. Read docs/failure-modes.md. Add health checks, a system-health panel, structured logs with incident_id and timestamps, and one degradation: OSRM down → flagged straight-line ETA. Script that failure scenario for the demo. Commit: "Day 7: reliability".
+Use the road-safety-domain-lead subagent to finish README sections 3, 4, 6, 7 from docs/impact/ and the architecture diagram; keep the limitations and disclosure sections. Commit: "Day 7: freeze".
 ```
 
 ---
