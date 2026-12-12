@@ -47,7 +47,7 @@ The metric is a **proxy for deaths**. Neither the system nor the simulator measu
 | `T0 crash` | Moment of impact. In simulation this is ground truth. In a real deployment it is estimated from the video frame timestamp. |
 | `T_report` | First time any channel creates an incident: camera detection event, or a phone call to 108/112/1033 that is logged. |
 | `T_confirm` | A human operator confirms the incident is real. Camera alerts always need this step; no ambulance is dispatched on an unconfirmed detection. |
-| `T_dispatch` | A specific ambulance is assigned **and its crew is notified**. This is the 108 "vehicle assigned" step (ASSUMPTION A7 on the 108 workflow; tech lead to confirm). |
+| `T_dispatch` | The moment the operator **accepts the assignment** of a specific ambulance in CrashCare. This stands for the 108 "vehicle assigned" step (ASSUMPTION A7 on the 108 workflow). The handoff stub (section 3, item 8) is a "handoff" to the existing dispatcher; the system never claims the crew was notified. In the simulator both arms use the same call-handling-to-dispatch value (A4), so this definition cannot bias M1 between arms. |
 | `T_scene` | Ambulance arrives at the scene. |
 | `T_depart` | Ambulance leaves the scene with the patient. |
 | `T_hosp1` | Arrival at the first hospital. We record `hospital_id` and whether it is `capable`. |
@@ -64,7 +64,7 @@ All three are reported for all hours, with night (18:00–06:00) and day as sepa
 Secondary indicators, reported alongside M1–M3 and never instead of them:
 - **S1:** share of serious casualties whose **first** hospital is capable. This tells us whether referrals were avoided.
 - **S2:** share of serious casualties with M2 ≤ 60 min. The 60-minute threshold comes from the legal definition of "golden hour" in Motor Vehicles Act s.2(12A) [E13]. We use it as a reporting threshold, not as a medical cutoff (clinician Q4).
-- **S3:** false camera alerts per camera-hour, measured on several hours of normal-traffic footage including night and vehicles parked on the shoulder, plus operator minutes spent rejecting them. This is the cost side, and it is always reported together with detection recall, never alone.
+- **S3:** false camera alerts per camera-hour, measured on several hours of normal-traffic footage including night and vehicles parked on the shoulder, plus operator minutes spent rejecting them. This is the cost side, and it is always reported together with detection recall, never alone. **Conditional (Day 3 clip decision):** S3 and any recall claim exist only if there is an own, synthetic or confirmed clip by the end of Day 3; otherwise detection is replayed JSON only, S3 and the recall claim are removed, and the README says "detection not evaluated".
 
 ### 2.3 Definition of "capable hospital", severity levels and destination rule (clinician-approved 2026-12-11; Q1, Q2, Q3, Q8)
 
@@ -96,6 +96,7 @@ Seed-data fields per hospital: `tier`, `ed_24x7`, `surgeon_24x7`, `ortho_24x7`, 
   - **RED**: CDC/ACS 2021 red criteria, i.e. abnormal physiology or high-risk anatomy [E17].
   - **YELLOW**: mechanism criteria or crew concern.
   - **GREEN**: everything else.
+  - (clinician-approved 2026-12-12) In the system, RED/YELLOW/GREEN is a **routing priority** for the incident, not a clinical record. It is one value per incident (the highest priority among the patients), set by the operator from the crew's radio or phone report. The criteria met, the patient count per colour and any patient detail are never entered. The wording "triage colour" is therefore dropped from the operator-visible data; call it "crew priority".
 
 **Destination rule.**
 - Let **N** = ETA from the scene to the nearest T3 or higher hospital, and **C** = ETA to the nearest hospital at the required tier.
@@ -112,7 +113,21 @@ Seed-data fields per hospital: `tier`, `ed_24x7`, `surgeon_24x7`, `ortho_24x7`, 
 - external bleeding not controlled by pressure or a tourniquet
 - cardiac arrest
 
-An operator or crew override is always allowed; the reason is logged.
+An operator or crew override is always allowed; the reason is logged as an **enumerated code** (see "What the operator-visible incident may carry" below).
+
+**What the operator-visible incident may carry (clinician-approved 2026-12-12; applies to `/ws/t3`, the database, the timeline, the access log and the handoff payload).** Rule: nothing that identifies or describes a patient. The destination rule needs a priority and a routing trigger; it does not need a diagnosis.
+
+*Allowed (operational routing inputs, incident-level, no clinical detail):*
+- `alert_level`: P1 / P2 / P3 / UNKNOWN. This is a dispatch priority, as in any ambulance control room. Which human-reported signal justified P1 is **not** recorded; the operator picks the level only.
+- `crew_priority`: RED / YELLOW / GREEN, one per incident, entered at `T_depart` (see the re-triage note above). I judge it operational because the destination table needs it (the caps differ by colour) and it carries no age, sex, injury, vital sign or criteria. Without it the operator could not see why the recommended hospital changed. It is still the least safe item on the list, so: one value per incident, never per patient.
+- `stabilise_first`: a **boolean the operator ticks** when the crew reports it cannot manage an immediate threat to life on the way. It replaces `immediate_threat`. It names the routing action, not the finding; which threat (airway, bleeding, arrest) is never recorded or broadcast. The three triggers above stay in this file only as the rule's definition.
+- Mechanism flags (two-wheeler, pedestrian or cyclist, rollover, fire, ejection, entrapment, heavy vehicle), the **number** of casualties, `transfer_flag`, ETAs, hospital and ambulance ids.
+- Override reason as an **enumerated code only**: `CREW_REQUEST_STABILISE_FIRST`, `ROAD_BLOCKED_OR_ETA_WRONG`, `HOSPITAL_CALLED_NOT_ACCEPTING`, `LOCAL_PROTOCOL`, `OTHER`. No free-text field on the override in v1: the red team is right that an operator will type "not breathing", and a field that is excluded from the broadcast but stored is still a health-data store. A warning label does not fix that.
+- The call-entered location `label` is free text; the form says "place or landmark only, no patient details" and it is length-limited. Residual risk is recorded as an accepted risk, not solved.
+
+*Never on `/ws/t3`, in the database, the timeline, the access log or the handoff:* age or age band, sex, injuries, vitals, consciousness (AVPU, GCS), breathing, bleeding status, treatment given, "someone is dead", the P1 trigger signals, the criteria behind a colour, which immediate threat applied, and any free text describing a patient.
+
+*`serious` is simulation ground truth only.* It exists in simulator output and the `eval` data for computing M2, M3 and S1. It is never set in live use, never shown to an operator, and never in any broadcast, stored incident, timeline, handoff or screenshot of the dashboard. A test should fail if `serious` appears in a payload built from a live incident.
 
 **PM-RAHAT designation is a separate flag. It is not part of "capable".**
 1. Clinical capability comes first. The system never drops to a lower tier to reach a designated hospital.
@@ -149,7 +164,8 @@ In the seed data, every hospital attribute is labelled with its source, or marke
 |---|---|---|---|
 | Reporting delay `T_report − T0` | Sampled from a distribution; night median longer than day. Sweep night median over {5, 10, 20, 30} min. | If the crash is in camera coverage and detected: pipeline latency + 0. If missed or out of coverage: same as baseline. | A1 (baseline), MEASURED (pipeline latency) |
 | Camera coverage `c` of the stretch | n/a | Sweep {0.25, 0.5, 1.0} | A2 |
-| Detection recall `r` (day and night separately) | n/a | From ML evaluation on held-out clips, swept down to 0.5 × measured | MEASURED on N public clips (source list in `eval/`); **not representative of NH CCTV at night**. Always paired with false alarms per camera-hour (S3) |
+| Detection recall `r` (day and night separately) | n/a | From ML evaluation on held-out clips, swept down to 0.5 × measured | MEASURED on N public clips (source list in `eval/`); **not representative of NH CCTV at night**. Always paired with false alarms per camera-hour (S3). **Conditional on the Day 3 clip decision:** if there is no own, synthetic or confirmed clip by the end of Day 3, detection is replayed JSON only, recall is not claimed ("detection not evaluated") and `r` is a swept ASSUMPTION only |
+| Alert level assigned to phone-reported crashes (P1/P2/P3) | Sweep {P1, P2, P3}; default P2 | Same | A19 |
 | Operator confirmation `T_confirm − T_report` | 0 (the caller is already a human) | 1–2 min | A3 |
 | Call handling to dispatch | 2–5 min | Same as baseline (we do not credit the system with faster call handling) | A4 |
 | Ambulance choice | Nearest available by OSRM ETA | Same | Generous to baseline |
@@ -170,8 +186,12 @@ The head-injury fraction {0.2, 0.4} (Q11) is not swept in v1 because the T1 pref
 - Baseline nearest-hospital leg should be near 15–25 min over 12–20 km [E3] (self-reported survey; a loose check only).
 - If the baseline is far outside these ranges, fix the parameters before reporting any comparison.
 
-**Report.** Every output is stamped "SIMULATED":
-- median and p90 of M1, M2 and M3 per arm and per baseline regime, all hours, with night and day slices
+**Report.** Every output and table is stamped "SIMULATED, assumed tiers (9 hospitals)":
+- median and p90 of M1, M2 and M3 per arm and per baseline regime, all hours, with night and day slices; M3 is printed next to M2 everywhere
+- the matching gain as a function of **p** (the share of serious casualties whose nearest ED is not capable) and of **three overlay scenarios**: shipped, all nearest-ED capable, and pessimistic. **Never a single headline gain.**
+- the overlay file hash, the break-even **D** and **p** (2.6), and a statement of who chose the tiers (the project team, as assumptions)
+- the alert level assigned to phone-reported crashes (A19) swept over {P1, P2, P3}
+- M1 shown live in the demo is labelled "demo timing, replayed". It is not simulator output and never goes on a slide next to simulator output.
 - S1, S2, S3 per arm
 - how much of the full-system M2 saving comes from detection and how much from matching (from the ablation arms), with the decomposition and break-even in 2.6
 - sensitivity charts for A1, A2, A6, A11, A14 and A15, showing when the system stops helping: low coverage, low recall, a short baseline reporting delay, or a short stabilise-and-refer delay
@@ -213,18 +233,19 @@ Why: the real file has no confirmed tier, so the matcher could never find a capa
 - The banner is part of the UI, not a footnote: it is on every dashboard screen, in exported incident logs and in screenshots used in the deck.
 
 **Rules for `data/hospital_tier_overlay.csv` (file created 2026-12-12).**
-1. Columns: `hospital_id` (a real `H###` from `hospitals_nh65.csv`), `name` (copied for readability), `assumed_tier` (T1/T2/T3), `assumed_ed_24x7` (yes/no), `assumed_designated` (yes/no/unknown; the real file's PM-RAHAT field is unknown; use `unknown` for every private hospital, and the matcher treats `unknown` as not designated), `basis` (one fixed-form sentence, see below), and `status` (always the literal `ASSUMED`).
+1. Columns: `hospital_id` (a real `H###` from `hospitals_nh65.csv`), `name` (copied for readability), `assumed_tier` (T1/T2/T3), `assumed_ed_24x7` (yes/no/unknown; the matcher does not use an `unknown` hospital as a nearest ED), `assumed_designated` (yes/no/unknown; the real file's PM-RAHAT field is unknown; use `unknown` for every private hospital, and the matcher treats `unknown` as not designated), `basis` (one fixed-form sentence, see below), and `status` (always the literal `ASSUMED`).
 
    **Basis wording (clinician-approved).** Do not use "likely". It reads as a belief about the real facility. Use only these two forms: `Assumed for demo: <facility type as in its name>. Not confirmed.` for T2, and `Assumed for demo: tier unknown. Not confirmed.` for T3. The basis never mentions staff, equipment, quality or opening status of the real hospital. "Unknown" is the honest word where we do not know.
 2. The overlay is a separate file. Its values are **never copied into `hospitals_nh65.csv`**, and Nakrekal stays "unverified" there. The loader joins the two at run time and marks every overlay-derived field in the alert and the log as `assumed`.
-3. Include 9 hospitals, all picked from the real CSV and all along or near the 150 km segment, ordered west to east. **Clinician-approved set** (all assumed, for matching demonstration only; none is a view on the real facility): H210 Gleneagles LB Nagar (T2), H263 Kamineni LB Nagar (**T2**, changed from T1: no neurosurgery claim, and v1 treats T1 as T2+ anyway), H290 Area Hospital Vanasthalipuram (T3), H362 Government Hospital near Narketpally (T3), H363 KIMS Narketpally (T2), H407 District Hospital Nalgonda (T2), H424 Nakrekal new 100-bed hospital (T3, `assumed_ed_24x7` yes, see below), H428 GGH Suryapet (T2), H481 Government Hospital Kodad (T3). **H477 Mother Teresa Orthopaedic and Accident Care Hospital Kodad is dropped from the overlay**: it is a named specialty hospital, so any ED value or tier is a guess that could read as a judgment, and Kodad already has a T3 (H481). That gives five T2 and four T3, so the nearest ED is often not the assumed-capable one, especially around Nakrekal and Kodad. Nothing in the overlay is T1 or T0.
-   - **Nakrekal (H424).** T3 with `assumed_ed_24x7` yes, because the demo needs one nearest-ED that is not assumed-capable. The row says nothing about opening or staffing; the real file keeps it "unverified". Do not describe it as open, operational or well equipped anywhere.
+3. Include 9 hospitals, all picked from the real CSV and all along or near the 150 km segment, ordered west to east. **Clinician-approved set** (all assumed, for matching demonstration only; none is a view on the real facility): H210 Gleneagles LB Nagar (T2), H263 Kamineni LB Nagar (**T2**, changed from T1: no neurosurgery claim, and v1 treats T1 as T2+ anyway), H290 Area Hospital Vanasthalipuram (T3), H362 Government Hospital near Narketpally (T3), H363 KIMS Narketpally (T2), H407 District Hospital Nalgonda (T2), H424 Nakrekal new 100-bed hospital (T3, `assumed_ed_24x7` **unknown**, see below), H428 GGH Suryapet (T2), H481 Government Hospital Kodad (T3). **H477 Mother Teresa Orthopaedic and Accident Care Hospital Kodad is dropped from the overlay**: it is a named specialty hospital, so any ED value or tier is a guess that could read as a judgment, and Kodad already has a T3 (H481). That gives five T2 and four T3. The demo's nearest ED that is not assumed-capable comes from another T3 hospital (H290, H362 or H481), not from Nakrekal. Nothing in the overlay is T1 or T0.
+   - **Nakrekal (H424).** T3 with `assumed_ed_24x7` `unknown` (Ojas, 2026-12-12; the overlay file is already changed). The demo's nearest ED that is not assumed-capable comes from another T3 hospital. The row says nothing about opening or staffing; the real file keeps it "unverified". Do not describe it as open, operational or well equipped anywhere.
    - **Private named hospitals** (Gleneagles, Kamineni, KIMS): T2 is the ceiling; the overlay never states a surgeon, ICU, CT, blood or neurosurgery field for them.
    - **Public hospitals** (Nalgonda, Suryapet): T2 is an assumption by facility type only; `assumed_designated` may be yes for public hospitals, shown as assumed.
    - Swapping any T2 or T3 for another is allowed; a change that moves a named hospital to a lower tier than the real file supports (for example the three with a sourced 24x7 ED) needs a new clinician review.
 4. Never assign T0 or a low tier to a named hospital on thin grounds; where unsure, use T3 with the "tier unknown" basis.
-5. **Firewall.** The overlay must never feed the headline "N of M km" figure or any impact claim in the idea document, README, deck or video unless that claim is labelled SIMULATED or ASSUMPTION and carries the banner. The headline figure is recomputed from the real file only, and a test or script check should fail if the gap script reads the overlay.
-6. Simulation arms that use the overlay are stamped "SIMULATED, assumed tiers", and sweep or flag the tier assumption as a parameter.
+5. **Firewall.** The overlay must never feed the headline "N of M km" figure or any impact claim in the idea document, README, deck or video unless that claim is labelled SIMULATED or ASSUMPTION and carries the banner. The headline figure is recomputed from the real file only, and a test or script check should fail if the gap script reads the overlay. The headline "N of M km" figure appears **only in this section 2.6** and must be unchanged by the overlay. `theme3/scripts/check_firewall.py` enforces it (fails if an "N of M km" figure appears elsewhere, if the gap script mentions the overlay, or if two runs differ); `theme3/scripts/check_clips.py` enforces the clip register (section 3, item 1).
+6. Simulation arms that use the overlay are stamped "SIMULATED, assumed tiers (9 hospitals)", and sweep or flag the tier assumption as a parameter.
+7. The simulator report prints the overlay file hash and says who chose the tiers: the project team, as assumptions, not taken from any hospital source.
 
 **1. Hospital-data sourcing plan.** For every hospital with a 24x7 emergency department within reach of the chosen stretch (catchment radius set with the geospatial engineer; ASSUMPTION), fill the section 2.3 fields from cited sources. Candidate sources, to be checked for availability; none has been opened for this purpose yet:
 - PM-RAHAT designated status: AB PM-JAY / Aarogyasri network hospital lists. Telangana's Aarogyasri Trust has mapped its network hospitals and collected details of hospitals offering polytrauma services [E31]; ask whether that list is public.
@@ -256,17 +277,17 @@ Label it DERIVED (sourced hospital fields + OSRM free-flow ETAs). Give it twice:
 1. **Alert in.** An incident arrives from any source: a 108/112/1033 call entered by the operator, an NHAI ATMS-style alert, or a CrashCare camera event on a stretch without coverage.
 2. **Human confirms.** The control-room operator confirms or rejects it and sets the alert-time level (P1/P2/P3/UNKNOWN; a camera can only give P2 or UNKNOWN).
 3. **Match.** The nearest free ambulance by ETA, and the destination: for P1/P2/UNKNOWN, the nearest capable (T2+) hospital within the bypass caps (section 2.3), shown next to the nearest emergency department with the ETA difference, the reason and the PM-RAHAT designation flag. The operator or crew can override; the reason is logged.
-4. **Route and pre-alert.** OSRM routes the ambulance to the scene and to the hospital; the receiving hospital gets the Stage-1 pre-alert, then Stage-2 after the crew's re-triage (clinician Q9).
+4. **Route and pre-alert.** OSRM routes the ambulance to the scene and to the hospital; the receiving hospital gets a Stage-1 pre-alert only (ETA, level, mechanism flags, possible-transfer flag; no snapshot and no patient-level clinical data in v1). Stage-2 is future work (clinician Q9).
 5. **Hand off and record.** A structured alert goes to the existing dispatcher (stub in v1); every step is timestamped on one incident timeline, which produces M1–M3.
 
 ### In scope
-1. **Detection v0 on recorded clips, run offline** (Ojas, 2026-12-11). One camera type (fixed CCTV or dashcam, whichever has usable public clips; ML engineer decides), with **two event rules** at most, defined by the ML engineer. Both map to one alert type, "possible serious crash" (P2 or UNKNOWN). Detection outputs ship as JSON and are replayed into the alert pipeline as a live stream, so the demo needs no torch or GPU. Each event carries a timestamp, camera_id, location, confidence and a blurred snapshot reference. Night clips are evaluated separately. Recall and false alarms per camera-hour are always reported together (S3).
+1. **Detection v0 on recorded clips, run offline** (Ojas, 2026-12-11). One camera type (fixed CCTV or dashcam, whichever has usable public clips; ML engineer decides), with **two event rules** at most, defined by the ML engineer. Both map to one alert type, "possible serious crash" (P2 or UNKNOWN). Detection outputs ship as JSON and are replayed into the alert pipeline as a live stream, so the demo needs no torch or GPU. Each event carries a timestamp, camera_id, location, confidence and a blurred snapshot reference. Night clips are evaluated separately. Recall and false alarms per camera-hour are always reported together (S3). **The demo dashboard plays only own or synthetic clips**, and "confirmed" means the licence allows redistribution; `theme3/scripts/check_clips.py` fails on unregistered or unverified media in the ZIP. **Detection claims depend on the Day 3 clip decision:** if there is no own, synthetic or confirmed clip by the end of Day 3, detection is replayed JSON only, S3 and any recall claim are removed, and the README says "detection not evaluated".
 2. **Event to alert** in a **separate lightweight CrashCare service in `theme3/`** (architecture option 3, Ojas, 2026-12-11) that reuses ClearPath's dashboard and WebSocket code, with disclosure. A **human confirms or rejects** every camera alert; nothing is dispatched automatically.
 3. **Manual incident entry** by the control-room operator. This stands for a 108/112/1033 call, and it is the baseline reporting path.
 4. **Seed data for one Telangana NH stretch:** hospitals (capability tier, designated flag, 24x7) and ambulance bases. Every field is sourced or labelled ASSUMPTION/synthetic.
 5. **Matching:** nearest available ambulance by ETA (free/busy state only); nearest capable hospital by ETA under the section 2.3 rule (T1 preference off in v1), with designated tie-break. The alert shows both the nearest hospital and the recommended one, so the operator sees the trade-off and makes the decision.
 6. **Routing:** OSRM routes and ETAs, ambulance to scene and scene to hospital.
-7. **Dashboard:** alert → map → assignment → route, plus the incident timeline (the M1–M3 timestamps from section 2.1).
+7. **Dashboard:** alert → map → assignment → route, plus the incident timeline (the M1–M3 timestamps from section 2.1). The demo shows M3 next to M2, and includes one case where the rule says "go to nearest, flag transfer". M1 shown live is "demo timing, replayed" (2.4).
 8. **Handoff stub to 108/112/1033:** structured alert JSON (webhook) plus a short human-readable text. The integration is SIMULATED; there is no real 108/ERSS API. We present this as "feeds the existing dispatcher", never as a replacement for it.
 9. **Simulator and report** as in sections 2.4 and 2.6, built on **Day 5** (Ojas, 2026-12-11); it needs only the ETA matrix and seed data, not detection or the dashboard.
 10. **Privacy by default:**
@@ -276,20 +297,21 @@ Label it DERIVED (sourced hospital fields + OSRM free-flow ETAs). Give it twice:
       - snapshots of unconfirmed or rejected alerts: deleted within 24 h
       - snapshots of confirmed incidents: kept only under an explicit legal hold (medico-legal record, PM-RAHAT police confirmation [E12]), with an access log
       - event metadata: a stated retention period and purpose
-    - the Stage-2 pre-alert (age band, sex, injuries, vitals) is health data: it goes **only to the receiving hospital**, never to the general WebSocket channel, and access is logged
+    - no patient-level clinical data is carried in v1: no Stage-2 pre-alert, no hospital snapshot, nothing from the "Never" list in section 2.3. The Stage-1 pre-alert carries operational routing fields only and goes to the receiving hospital only. Stage-2 (health data) is future work and needs its own DPDP Act review first (Q9)
     - purpose limitation: no enforcement, no e-challans, no identity; footage is not shared for other purposes
     - obligations under the Digital Personal Data Protection Act, 2023 are still to be checked and cited in the README (not verified)
 
 ### Stretch (only if Days 1–7 are on schedule)
-- Hospital pre-alert with a manual "ready / not ready" toggle.
 - The second camera type (dashcam if v1 used CCTV, or the reverse).
 - Pre-filling PM-RAHAT / eDAR fields in the alert payload. Display only; nothing is filed.
-- One degradation in the demo, for example OSRM down with a fallback to a flagged straight-line ETA (with the SRE).
+- One degradation in the demo (the failure demo): a 10-15 s cut-in in the video, with the full script in the README. The fault is injected and the video says so (decisions.md, "Failure modes, SLO gates and the failure demo").
 
 ### Future work (out of v1; Ojas, 2026-12-11)
 - Bystander report web app with a Good Samaritan reassurance notice (MV Act s.134A [E13]); no login and no personal data.
 - SMS gateway for bystander and crew messages.
 - Offline crew app.
+- Hospital pre-alert with a manual "ready / not ready" toggle: a hospital-side input; there is no Stage-2 channel and no hospital input in v1.
+- Stage-2 pre-alert (patient-level clinical data): needs its own DPDP Act review and a hospital-side agreement first (Q9).
 - T1 neurosurgery preference in routing (section 2.3 note).
 - Ambulance state machine beyond free/busy, and "last free ambulance" coverage checks.
 
@@ -372,7 +394,7 @@ Label it DERIVED (sourced hospital fields + OSRM free-flow ETAs). Give it twice:
 | A4 | Call-handling-to-dispatch is 2–5 min in both arms. | Conservative: the system gets no credit here. |
 | A5 | Fraction of crashes with a serious casualty `s`. | Clinician Q11: sweep {0.4, 0.66}; 0.66 is an upper anchor from MoRTH [E24]. |
 | A6 | Ambulance busy probability. | Sweep. |
-| A7 | 108 "dispatch" equals "vehicle assigned and crew notified". | Tech lead to confirm. |
+| A7 | 108 "dispatch" equals "vehicle assigned": in CrashCare, the moment the operator accepts the assignment (`T_dispatch`, 2.1). The handoff stub is a "handoff", never "crew notified". | Both simulator arms use the same call-handling-to-dispatch value (A4), so the definition cannot bias M1 between arms. |
 | A8 | Ambulance base spacing. NHAI deployment is reported variously as 20 km or 50–60 km. | Use real 108/NHAI base data if found, else label as synthetic. |
 | A9 | Scene time 12 min (5–20), +15 min (10–30) if entrapment. | Clinician Q7; 108 average [E23], not trauma-specific. |
 | A10 | The demo segment (NH-65, Hyderabad ORR towards Kodad) is representative of non-urban NH stretches without a Sanjeevani-style programme. | State as a limitation. |
@@ -383,6 +405,7 @@ Label it DERIVED (sourced hospital fields + OSRM free-flow ETAs). Give it twice:
 | A15 | Bypass extra-minutes caps 30 min (RED/P1) and 20 min (YELLOW/P2/UNKNOWN); 60-min absolute cap. | Clinician Q3; sweep {15, 30, 45, 60}. The 60-min cap follows [E18]. |
 | A16 | Designation margins C + 10 min (RED/P1) and C + 15 min (others). | Clinician Q8; to be agreed with dispatch-OR. Sweep {0, 10, 20}. |
 | A17 | Baseline response under the NHAI rule: ≤ 10 min within 10 km of a highway ambulance base [E11]. | Regime (ii) in 2.4; sweep the share of crashes meeting it. Compliance is not reported anywhere we found. |
+| A19 | Alert level assigned to phone-reported crashes (P1/P2/P3); the level decides whether matching applies (P3 goes to the nearest T3+). Default P2. | Sweep {P1, P2, P3} in 2.4. |
 | A18 | Pilot go/no-go thresholds, audit effort and cost-sizing values in section 8. | All ASSUMPTION; to be replaced by the sponsor's figures before a pilot starts. |
 
 ---
@@ -478,25 +501,26 @@ Status: Q1–Q11 answered by trauma-ems-clinician on 2026-12-11; tiers confirmed
    - **ASSUMPTION (clinician-proposed):** the margins, pending agreement with dispatch-OR. Sweep {0, 10, 20} to show the effect on M2.
 
 9. **Q9. Hospital pre-alert:** what minimum information should the receiving hospital get on a pre-alert?
-   - **Answer:** Send in two stages, adapted from NICE NG39 rec. 1.8.3 [E18].
-   - **Stage 1, at dispatch (provisional):**
-     - `incident_id`, location, `T0` (estimated) and `T_report`
-     - mechanism flags: vehicle types, two-wheeler/pedestrian/cyclist involved, rollover, fire, ejection, entrapment, heavy vehicle
-     - number of casualties visible or reported
-     - alert-time level (P1/P2/P3/UNKNOWN)
-     - ambulance call sign and ETA to the scene
-     - blurred snapshot reference
-   - **Stage 2, at `T_depart` (crew update), per patient:**
+   - **Answer (revised, clinician-approved 2026-12-12; Ojas approved the same day: Stage-1 only in v1, no Stage-2 channel).** The first answer adapted NICE NG39 rec. 1.8.3 [E18] into two stages. v1 sends **Stage 1 only**. Clinical detail between crew and hospital stays on the voice call that already exists, outside CrashCare; the system does not carry, store or relay it.
+   - **Stage 1 (v1), at dispatch, updated at `T_depart`:**
+     - `incident_id`, location (place or landmark), `T0` (estimated) and `T_report`
+     - mechanism flags only: vehicle types, two-wheeler/pedestrian/cyclist involved, rollover, fire, ejection, entrapment, heavy vehicle; no free-text mechanism description
+     - number of casualties visible or reported (a count, nothing else)
+     - alert-time level (P1/P2/P3/UNKNOWN); at `T_depart` the crew priority (RED/YELLOW/GREEN, one per incident) may replace it as "level", under the rule in section 2.3
+     - ambulance call sign and ETA to the scene; after `T_depart`, ETA to this hospital
+     - `transfer_flag`: set when the patient goes to the nearest hospital for stabilisation and this hospital is the capable one pre-alerted for a possible transfer
+     - the pre-alert goes to the receiving hospital only, and each send is logged (field names and size, never values)
+     - no snapshot in v1: a hospital does not need the scene image to prepare, and it is the most identifying item. Backend and architecture should drop the hospital snapshot channel for v1.
+   - **Never send:** names, number plates, faces, or any item in the "Never" list in section 2.3.
+   - **Future work (not in v1): Stage 2, at `T_depart` (crew update), per patient.** This is health data. If it is ever built, it needs its own review of the DPDP Act 2023 obligations, consent and access design, and a hospital-side agreement first:
      - age band and sex
      - suspected injuries
      - signs: AVPU or GCS, breathing, external bleeding, pulse and BP if measured
      - treatment given
-     - triage colour (RED/YELLOW/GREEN)
      - resources needed: CT, OT, blood, neurosurgery
-     - ETA to hospital
      - PM-RAHAT eligibility flag
      - crew callback number
-   - **Never send:** names, number plates or faces.
+     - (triage colour is no longer in this list: in v1 it is the incident-level `crew_priority` of section 2.3)
 
 10. **Q10. Preventable share:** is there an Indian source you would endorse for the share of highway crash deaths that are potentially preventable by post-crash care? If not, we state none.
     - **Answer:** None. We state that no Indian estimate exists for highway crash deaths preventable by post-crash care.
@@ -538,7 +562,7 @@ Owner: road-safety-domain-lead; trauma-ems-clinician reviews the hospital side. 
 ### 8.2 How it fits existing systems
 - **Decision support, not a new dispatcher.** CrashCare is a panel and webhook next to the existing 108 dispatcher screen and NHAI IMS. It never dispatches by itself; a human confirms every alert, and every operator or crew override is logged with a reason.
 - **Inputs it reuses:** 108/112/1033 calls entered by the operator; ATMS-style alerts where they exist; CrashCare camera events only where coverage is missing.
-- **Outputs:** nearest vs recommended hospital with the ETA difference and reason; Stage-1 and Stage-2 pre-alerts to the receiving hospital only; PM-RAHAT designation flag on every alert; one timestamped timeline that 108, NHAI and the hospital can read.
+- **Outputs:** nearest vs recommended hospital with the ETA difference and reason; a Stage-1 pre-alert to the receiving hospital only (no Stage-2 in v1); PM-RAHAT designation flag on every alert; one timestamped timeline that 108, NHAI and the hospital can read.
 - **Local protocols are configuration.** Bypass caps, the stabilise-first override and any state rule (for example a stabilise-then-refer trauma stabilisation centre [E30]) are parameters the sponsor sets with its clinicians, not hard-coded choices.
 - **Policy hooks:** designated hospitals and the PM-RAHAT flag [E12]; eDAR fields pre-filled for display only (stretch); any bystander-facing text carries the Good Samaritan notice, MV Act s.134A [E13] (future work).
 

@@ -229,3 +229,16 @@
 - **Options considered:** build everything in the architecture and the two new documents before the Day 7 freeze; cut as above (chosen).
 - **Reason:** Five build days cannot hold the full design; the cuts protect the critical path (events to incident to confirm to `assign()` to decision screen to timeline), the simulator, the banner and firewall, the clean-ZIP run and the README.
 - **Owner:** Ojas (approved 2026-12-12). Supersedes the conflicting rules in `architecture-backend.md` and `failure-modes.md`; the amendments list them.
+
+## 2026-12-12: Clinical content on the operator channel (clinician ruling)
+- **Decision:** `/ws/t3`, the DB, the timeline and the handoff carry no patient-level clinical detail. Allowed: alert level P1/P2/P3/UNKNOWN, incident-level `crew_priority` RED/YELLOW/GREEN (one value per incident, no criteria or counts), the operator-ticked boolean `stabilise_first`, mechanism flags, a casualty count and enumerated override codes (CREW_REQUEST_STABILISE_FIRST, ROAD_BLOCKED_OR_ETA_WRONG, HOSPITAL_CALLED_NOT_ACCEPTING, LOCAL_PROTOCOL, OTHER). `triage` is renamed `crew_priority`; `immediate_threat` is replaced by `stabilise_first`. There is no free-text override reason. `serious` is simulation ground truth only, and a test fails if it appears in a payload built from a live incident. The hospital pre-alert is Stage 1 only, with no snapshot; Stage 2 is future work.
+- **Options considered:** strip colour and threat from the operator broadcast (rejected: the operator loses the reason for a destination change); keep free text but exclude it from broadcast (rejected: it is still stored).
+- **Reason:** The destination rule needs a priority and a routing trigger, not a diagnosis.
+- **Accepted risk:** an operator may type patient details into the call-entered location label (free text, length-limited, "place or landmark only").
+- **Owner:** trauma-ems-clinician; Ojas approved the default on 2026-12-12.
+
+## 2026-12-12: Architecture v1.1 amendments
+- **Decision:** `docs/architecture.md` gains an "Amendments (v1.1)" section that merges the Day 2 review cuts and fixes: ten cuts (6 tables), a shared `compare_destinations()` in `rules.py`, the clinician's ruling above, overlay path and field mapping, own/synthetic clips only, a client-driven demo timer, 3 SLO gates. It lists the rules in `architecture-backend.md` and `failure-modes.md` that it supersedes. Where an amendment conflicts with sections 1 to 11, the amendment wins.
+- **Options considered:** edit three documents separately; one amendments list (chosen).
+- **Reason:** An implementer should not have to merge three documents.
+- **Owner:** tech-lead-architect; approved by Ojas 2026-12-12.

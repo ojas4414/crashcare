@@ -1,6 +1,6 @@
 # CrashCare architecture and interface contracts
 
-Owner: tech-lead-architect. Version 1, 2026-12-12 (Day 2). Status: proposed; Ojas to confirm. Contracts are frozen on Ojas's confirmation; after that, changes go through `docs/decisions.md`.
+Owner: tech-lead-architect. Version 1.1, 2026-12-12 (Day 2). Status: confirmed by Ojas 2026-12-12; v1.1 adds the Amendments section at the end (resolves `docs/reviews/day2-architecture.md` items 3.2 to 3.14 with the approved "Day 2 review cuts and fixes"). Where an amendment conflicts with sections 1 to 11, the amendment wins. Contracts are frozen; changes go through `docs/decisions.md`.
 Labels as in `docs/problem.md`: SIMULATED, ASSUMPTION, DERIVED, MEASURED. Anything marked **(unsure)** needs a check before it is relied on.
 
 ## 1. Shape of the system
@@ -278,3 +278,113 @@ Open for Ojas:
 - Health endpoint contents (`/t3/health`): DB backend, ETA source mode, hub client counts, last event time, tier-overlay flag.
 - Clean-ZIP checklist: Python 3.12 venv install from `theme3/requirements.txt`, Docker path, offline behaviour including map tiles, start-up time.
 - One failure demo to script (OSRM down -> ESTIMATE badge) and what is shown in the video.
+
+## Amendments (v1.1, 2026-12-12)
+
+Source: the red-team Day 2 review (`docs/reviews/day2-architecture.md`, items 3.2 to 3.14) and Ojas's approved cuts and fixes of 2026-12-12. This section is the single merged list; nobody needs to reconcile the three architecture files by hand. Item numbers below are the review's. Review item 3.1 (T_dispatch wording in problem.md) is the domain lead's edit; A-9 here already states the rule.
+
+### Cuts adopted (ten, from review section 2)
+1. SQLite only; no Postgres, no `USE_PG` path in `theme3/db.py`. Docker is "supported" only if it passes the clean-ZIP Docker item; otherwise the README says "untested".
+2. No Stage-2 channel and no `t3_access_log`. The hospital gets a Stage-1 pre-alert only (contents in 3.6: no free text, no snapshot).
+3. No circuit breaker, no live OSRM client. ETA = precomputed matrix, then flagged straight line. One fault flag, `matrix_off`, behind `CRASHCARE_DEMO=1`.
+4. No server `demo_clock.py`. A client auto-advance button calls the same `advance` endpoint on a timer.
+5. No `t3_replay_runs`, no `X-Replay-Run`, no `--run` resume. `event_id` idempotency stays; retakes use `POST /t3/demo/reset`.
+6. No `t3_snapshots`. Snapshot purge is one small function (age, and "incident confirmed" read from the incident doc).
+7. Handoff stub is one `t3_handoff` row with `simulated: true`; payload whitelist and its leak test kept; no retries, no webhook backoff.
+8. `/t3/health` reduced to about 5 fields; the health strip to 3 chips (ETA SOURCE, TIERS: ASSUMED, LIVE/STALE).
+9. Three SLO gates: S-1, S-2, S-6.
+10. Idempotent transitions and the conditional ambulance claim stay; the 409 re-render UI, the `conflict` timeline kind and `already_applied` UI are skipped.
+
+**Tables, recounted: 6** (`t3_events`, `t3_incidents`, `t3_timeline`, `t3_assignments`, `t3_ambulances`, `t3_handoff`). Removed from the 9: `t3_access_log`, `t3_snapshots`, `t3_replay_runs`. Hospitals still have no table.
+
+### A-1 Resolutions by review item
+
+**3.2 Failure demo and fault endpoint.** Section 6's last bullet ("kill OSRM") is replaced: the failure demo is `POST /t3/demo/fault {"matrix_off": true}` (only when `CRASHCARE_DEMO=1`). It makes `eta.py` skip the precomputed file, fall to straight line, show the ESTIMATE badge and the reason-text line "bypass decision made on estimated ETAs", and broadcast `system.status`. The video says "fault injected". There is no OSRM-down variant in v1 and no `osrm_off` flag.
+
+**3.3 Failure demo length.** In the video the failure demo is a 10 to 15 s cut-in. The full script stays in the README. problem.md section 3 keeps it as a stretch item; this is recorded in `docs/decisions.md`.
+
+**3.4 Triage colour, immediate_threat, `serious` (clinician ruling final; problem.md 2.3 and Q9).**
+- Incident `triage` is renamed `crew_priority`: RED/YELLOW/GREEN or null, one value per incident (never per patient), set by the operator at `t_depart` from the crew's report; no criteria, counts or injury detail. `immediate_threat` is replaced by `stabilise_first` (bool) that the operator ticks; which threat is never recorded or broadcast. `assign()` params: `"triage"` becomes `"crew_priority"`, `"immediate_threat"` becomes `"stabilise_first"`.
+- Assignment `inputs.triage` becomes `inputs.crew_priority`; `inputs.immediate_threat` becomes `inputs.stabilise_first`. The Assignment `reason` text may use only alert level, `crew_priority` and `stabilise_first` (plus ETAs and tiers).
+- `level` (P1/P2/P3/UNKNOWN) stays as the alert-time level; `rules.py` maps P1 to RED, P2 and UNKNOWN to YELLOW, P3 to GREEN until `crew_priority` is set.
+- Override reasons are enumerated codes only: `CREW_REQUEST_STABILISE_FIRST`, `ROAD_BLOCKED_OR_ETA_WRONG`, `HOSPITAL_CALLED_NOT_ACCEPTING`, `LOCAL_PROTOCOL`, `OTHER`. `override_log.reason` holds one of these; no free text. The call-entered location `label` stays free text, length-limited, with form text "place or landmark only". Mechanism is flags only (vehicle types, two-wheeler/pedestrian/cyclist, rollover, fire, ejection, entrapment, heavy vehicle); no free-text mechanism.
+- `serious` is simulation ground truth only. It is removed from the Incident contract and never appears in any broadcast, stored incident, timeline row or handoff payload. A test fails if `serious` appears in any payload built from a live incident.
+- Channel rule (section 5) is reworded from "no health data on this channel" to "no patient-level clinical detail".
+
+**3.5 Clips.** `clip_ref` (4.1) may point only at `own` or `synthetic` clips in `docs/eval-clips.md`. Demo and video show only those. `confirmed` in the register means the licence allows redistribution (not just evaluation use). `theme3/scripts/check_clips.py` fails if any media file in the ZIP, any `source_clip` in `events/*.json`, or any `clip_ref` is unregistered, `unverified`, or outside `own`/`synthetic`/`confirmed`-with-redistribution; it runs in the clean-ZIP checklist. Screenshots, video and deck are a manual line signed off on Day 8. README says plainly that the demo ships clips and a product would not store them.
+
+**3.6 `prealert.status` and Stage-1 content.** Contract is `{incident_id, hospital_id, stage: 1, sent_at, delivered_to}`; `delivered_to` is the count of connected hospital clients at send time, and 0 shows "hospital screen not connected: telephone the hospital" (simulated). Stage-1 (`prealert.stage1`) contains only: incident id, location, estimated T0 and T_report, mechanism flags, casualty count, alert level (which may become `crew_priority` at T_depart), ambulance call sign, ETA to scene then, after T_depart, ETA to that hospital, and `transfer_flag`. No snapshot in v1. A hospital screen that connects late is sent its current pre-alerts over the WebSocket itself.
+
+**3.7 Endpoint list (replaces the REST line in section 5).** Contract: `POST /t3/events`, `POST /t3/incidents`, `POST /t3/incidents/{id}/confirm`, `/reject`, `/assignment/accept`, `/assignment/override`, `/advance`, `GET /t3/snapshot`, `GET /t3/incidents`, `GET /t3/incidents/{id}`, `GET /t3/health`. Demo-only (`CRASHCARE_DEMO=1`): `POST /t3/demo/reset`, `POST /t3/demo/fault`. Not built in v1: the hospital snapshot endpoint, the `GET /t3/snapshots/{ref}` image endpoint, `/t3/demo/clock`. The server binds to 127.0.0.1 by default.
+
+**3.8 Mislabel.** failure-modes S-4 "SOURCED" is relabelled ASSUMPTION (the 2 s is a design constant). With the live OSRM client cut, S-4 and the 2 s timeout no longer apply to the build.
+
+**3.9 Overlay path, mapping, matrix size.**
+- Path is `data/hospital_tier_overlay.csv` (not `theme3/data/tier_overlay.csv`; section 3 and the layout are corrected). Columns: `hospital_id, name, assumed_tier, assumed_ed_24x7, assumed_designated, basis, status`. 9 rows.
+- Loader mapping, in memory only; the real file is never rewritten: `tier` <- `assumed_tier`; `ed_24x7` <- `assumed_ed_24x7`; the designation flag (4.4 `designated`) <- `assumed_designated` (`unknown` stays unknown); `tier_label` = "ASSUMED" (shown as "assumed Tn"); `basis` is shown as given. `capable` = tier in (T1, T2) after the overlay. `Nakrekal` H424 now has `assumed_ed_24x7 = unknown`, so it is not selectable as N (4.4 rule: unverified or unknown is never N or C); the demo's nearest non-capable ED comes from the other T3 rows.
+- Matrix target set (section 6) = overlay hospitals plus any hospital with a sourced `ed_24x7 = yes`; not all 497 rows. 4.4's `tier_label` values "sourced" / "ASSUMPTION/synthetic" become "sourced" / "ASSUMED".
+
+**3.10 Hospital-to-hospital ETAs.** Section 6 matrix sources now also include hospitals (same set as the targets), so the transfer leg N to C is a lookup. Sources = crash points + ambulance bases + hospitals; targets = hospitals + crash points. The Day 5 matrix check includes "every N-to-C pair present".
+
+**3.11 Replay merge-window sentence (replaces backend 2.2 item 3 text).** "The event `ts` is within W of the incident's `last_event_ts`. Replay divides the gaps between events by the speed factor, so the server divides W by the same factor (`X-Replay-Speed`); two events that merge at speed 1 therefore merge at any speed." (The old "frame time, not arrival time, so replay speed does not matter" is true only because of that division.) `X-Replay-Speed` stays; `X-Replay-Run` is gone.
+
+**3.12 This list.** The header status is now confirmed + v1.1. Everything the review asked for is in this section: `superseded` Assignment status (kept, backend 2), endpoints (3.7), `delivered_to` (3.6), `ts` meaning under the demo timer (A-5), tables and layout (A-3), health fields (A-6), overlay path and mapping (3.9), crew_priority and stabilise_first on the operator channel (3.4).
+
+**3.13 Reuse wording (replaces section 2's table note and the README rule).** `theme3/hub.py` and `theme3/db.py` are written fresh using ClearPath's patterns; no line is imported. If any line is copied, the README disclosure table must say "copied and adapted from ClearPath `<file>`, commit `<hash>`" for it, and the table lists exactly what is copied and what is rewritten. The phrase "reuses ClearPath's dashboard and WebSocket code" (status.md, decisions.md) is therefore true only to the extent that table says so; the README table is the authority.
+
+**3.14 Busy timeout.** SQLite busy timeout is 2 s (ASSUMPTION), replacing backend B-1's 5 s. Keep the test that no healthy client disconnects during a DB stall.
+
+### A-2 Shared counterfactual function (review Fix 1, section 6)
+`rules.py` gains one pure function, no I/O, no clock, no randomness:
+```
+compare_destinations(incident, scene_point_id, hospitals, eta_matrix, params)
+    returns {"nearest": {hospital_id, m2_min, m3_min},
+             "direct":  {hospital_id, m2_min, m3_min},
+             "gain_m2_min", "cost_m3_min", "reason_code"}
+```
+- "nearest then transfer": go to N (nearest T3+); if N is not capable, add handover, stabilise-and-refer delay (A11) and the N-to-C leg from the hospital-sourced ETAs (3.10). "direct": go to the destination `assign()` recommends (C, or N when the rule says go to N).
+- Delays come from problem.md 2.4 and are passed in `params` (scene time, handover, stabilise-and-refer, call handling to dispatch); none is hard-coded. M2 and M3 are minutes from T0 (so reporting and dispatch delay are inputs in `params` too, defaulting to the incident's own `ts` when present).
+- Callers: the dashboard decision screen (shows M3 next to M2, always) and `simulator/sim.py`. The simulator does not apply transfer arithmetic itself. This makes "the dashboard and the report cannot disagree" true for the minutes, not only the destination.
+- `assign()` split (or memoised): `choose_destination(scene_point_id, level, params)` depends only on scene point (150 values) and level; `choose_ambulance(...)` depends on state. `assign()` calls both. The simulator memoises the destination part. Purity makes this safe; behaviour of `assign()` is unchanged.
+- The alert level for phone-reported crashes (P1/P2/P3 share) is a simulator parameter (ASSUMPTION, swept), as problem.md 2.4's table lacks it; the domain lead adds it there.
+- Simulator report: shows the M2 gain as a function of p (share of serious casualties whose nearest ED is not capable) and of three overlay scenarios (shipped 5 T2 / 4 T3, all nearest-ED capable, pessimistic); prints the overlay file hash, break-even D and break-even p, and "tiers chosen by the project team (assumed, for the demo), 9 hospitals, not a finding"; every table is stamped "SIMULATED, assumed tiers (9 hospitals), p = x". It never prints a single headline gain; README wording is "if p is x, the simulated gain is y; p on NH-65 is unpublished". Report is byte-deterministic apart from the stamp and refuses to print if any ETA pair fell back (failure-modes F2 check kept).
+
+### A-3 Layout changes (section 3)
+Removed from the layout: `data/tier_overlay.csv`, any `demo_clock.py`, Postgres branches in `db.py`, `OSRM client` in `eta.py`. Added: `scripts/check_clips.py`, `retention.py` with the purge function (about 20 to 30 lines, tested with `RETENTION_HOURS` at one minute), `compare_destinations()` in `rules.py`. `eta.py` is now: matrix lookup, straight-line fallback, `route()` from cached geometry. IDs and snapping unchanged; the "up to 0.5 km of snapping error" is **DERIVED** (half of the 1 km point spacing), not measured.
+
+### A-4 Channels after the cuts (replaces section 5 text where it differs)
+- `/ws/t3` (operators): `hello`, `snapshot`, `incident.created`, `incident.updated`, `assignment.proposed`, `assignment.updated`, `ambulance.updated`, `prealert.status`, `system.status`. No patient-level clinical detail. Incidents carry `level` and `crew_priority`, never `serious`.
+- `/ws/t3/hospital/{hospital_id}?token=...`: `prealert.stage1` and `prealert.cancelled` only. Stage-2 is future work: no channel, no stage-2 message types, no `stage2_*` log kinds. The token is a typo guard, not authentication; README says "no authentication in v1" and never "secured" or "access-controlled". There is no free text in Stage-1 (mechanism is flags only).
+- Server-to-client only; operator actions are REST.
+
+### A-5 Demo timer and `ts`
+No server clock. The dashboard's auto-advance button calls `POST /t3/incidents/{id}/advance` on a timer using matrix ETAs; operator buttons call the same endpoint. `advance` accepts `sim_minutes`; while it is used, `ts` carries **incident time** (labelled SIMULATED next to every duration computed from `ts`, in the video too). `simulated_motion` stays true. The live M1 in the demo is "demo timing, replayed" and never appears on a slide next to simulator output.
+
+### A-6 Health, strip, SLOs
+`/t3/health` fields (about 5): `status` ("ok" or "degraded" with reasons), `db_ok`, `eta_source`, `tiers_assumed` (overlay loaded), `last_event_at`. Strip chips: ETA SOURCE, TIERS: ASSUMED, LIVE/STALE. SLO gates: S-1 (event to screen), S-2 (confirm to proposal), S-6 (30 s DB outage: 0 events lost or duplicated), measured with n stated; none is a claim in the README or deck except as "measured on n = x replayed events on one laptop".
+
+### A-7 Demo content (video and decision screen)
+- The decision screen shows nearest vs recommended **and** M2 and M3 for both (from `compare_destinations`), with the banner, ETA source and `replayed` flags.
+- The demo includes two incidents: one where the rule says go to the capable hospital, and one where it says "cap exceeded, go to nearest, flag transfer, pre-alert the capable hospital".
+- Video budget: 20 s problem, 70 s solution (replay and confirm 15 s, decision screen with two timelines and banner 35 s, pre-alert and shared timeline 10 s, failure cut-in 10 to 15 s), 30 s impact (SIMULATED table with p).
+- `T_dispatch` = the operator accepts the assignment. The handoff stub is called a "handoff" and is never described as "crew notified". Both simulator arms use the same call-handling-to-dispatch value (A4), so the definition cannot bias M1 between arms.
+
+### A-8 Superseded rules in the two other files (not edited; this list wins)
+`docs/architecture-backend.md`:
+- 0 and 1: nine tables, `t3_access_log`, `t3_snapshots`, `t3_replay_runs` and Postgres compatibility are superseded by the 6 tables and SQLite only. B-1 busy timeout 5 s is superseded by 2 s.
+- 2.1: idempotency key `run_id:event_id` is superseded by `event_id` alone.
+- 2.2 item 3: merge-window sentence replaced (3.11). Merge rule, W = 120 s and no auto-merge into REJECTED stay.
+- 2.3: `version` on every call, the 409 body, `already_applied` UI and the `conflict` timeline row are superseded by idempotent transitions (target state already reached returns 200) without a re-render UI. `version` may stay as an internal counter. The conditional ambulance claim in 2.4 stays.
+- 3: Stage-2 memory-only hub, hospital token access log, `prealert.stage2`, the hospital snapshot endpoint and `stage2_*` log kinds are removed; `seq`, `epoch`, bounded queues, heartbeat and snapshot recovery stay.
+- 4.1: `X-Replay-Run`, `--run` resume and run offsets are superseded; speed, rebasing and `X-Replay-Speed` stay. 4.2: the server demo-clock task is superseded by A-5.
+- 5.1: retention table and legal-hold column are superseded by the purge function (confirmed incidents' snapshots are kept for a stated ASSUMPTION period, set with the deployer; a hold extends it; "hold = 1 forever" is not the default). 5.2: outbox with attempts, `next_try_at`, backoff and webhook retries is superseded by one `t3_handoff` row; the whitelist payload and its leak test stay.
+- 9 (disagreements) is resolved by this section.
+
+`docs/failure-modes.md`:
+- F1 circuit breaker and live OSRM path: removed; F1 becomes `matrix_off` fault. F7 Stage-2 delivery: removed (late-connecting hospital screens are sent current Stage-1 pre-alerts over the WebSocket). F8 409 UI and `conflict` rows: reduced to the idempotent-transition test and the one-claim test. F9 replay resume and offset gap: removed (reset and replay). F10 demo-clock stuck: removed (no server clock). F11: purge function with the same test. F14 handoff webhook: removed.
+- Section 2: gates S-3, S-4, S-5, S-7 to S-11 are no longer gates (S-7 unattended indicator remains as a dashboard behaviour, tested manually; S-5 and S-8 are checked once, not gated). Gates are S-1, S-2, S-6.
+- Section 3: health fields per A-6. Section 4: checklist items for Postgres, Docker timing and OSRM are dropped or marked untested; `check_clips.py` is added. Section 5 failure-demo script: replaced by the `matrix_off` flag and a 10 to 15 s cut-in. S-4 mislabel fixed (3.8).
+
+### A-9 Not resolved here
+- `docs/problem.md` 2.1 `T_dispatch` row and A7, and the phone alert-level parameter in 2.4: the domain lead edits them (review 3.1).
+- `video-platform` origin, licence and commit; no confirmed `own` or `synthetic` clip exists yet (`docs/eval-clips.md` is empty). If none by end of Day 3, detection in the demo is replayed JSON only and S3 is not claimed.
