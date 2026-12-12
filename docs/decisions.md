@@ -202,3 +202,17 @@
 - **Reason:** safe retries, no silenced real crash, no health data on disk, and the demo path needs no network.
 - **Owner:** backend-distributed-systems.
 - **Status:** Proposed; Ojas to confirm (open questions 1 to 5 in the file). Also needs `problem.md` 2.1 to say T_dispatch = operator accepts.
+
+## 2026-12-12: Failure modes, SLO gates and the failure demo (Day 2)
+- **Decision:**
+  - The unattended-alert indicator is dashboard-only: amber at 60 s, red with a sound at 120 s. A server log line is written at each crossing, and `/t3/health` reports `oldest_unconfirmed_age_s` and `operator_clients`. There is no server escalation, SMS or phone call in v1. The escalation chain goes in the README limitations.
+  - `eta.py` gets a circuit breaker: after a failure, no live OSRM call for 30 s (ASSUMPTION), then one probe.
+  - The failure demo uses a fault-injection endpoint (`POST /t3/demo/fault`, only when `CRASHCARE_DEMO=1`) that makes the precomputed matrix unavailable and OSRM unreachable. The video says the fault is injected. Stopping a real OSRM would show nothing, because the default path never calls it.
+  - The `/t3/health` contents, 11 SLO gates (all ASSUMPTION or DERIVED, none measured yet) and a 14-item clean-ZIP checklist, including the offline run, are adopted from `docs/failure-modes.md`.
+  - The dashboard vendors any library it needs, or uses none, so it works offline. The ClearPath page loads Leaflet, Chart.js and fonts from CDNs.
+  - The overlay firewall is checked by running the gap script with and without the overlay and comparing output hashes.
+  - If accepted, the SQLite busy timeout is 2 s instead of 5 s.
+- **Options considered:** indicator only, versus indicator plus a server broadcast, versus a full escalation chain with SMS or phone; failure demo by stopping OSRM only, versus fault injection; 5 s versus 2 s busy timeout.
+- **Reason:** One person and 9 days cannot build or test real escalation, and a mocked SMS would be theatre. The default demo path never touches OSRM, so only fault injection makes the failure visible. The silent failures that matter most (stale matrix, retention not running, overlay leaking into the headline figure) get checks.
+- **Owner:** sre-reliability.
+- **Status:** Proposed; Ojas to confirm (open questions in `docs/failure-modes.md` and the Day 2 review).

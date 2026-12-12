@@ -60,3 +60,4 @@ Not chosen: (1) `theme3/app.py` importing ClearPath's app; (2) an `include_route
 - 2026-12-12 trauma-ems-clinician: approved the banner with changes (stronger wording, "assumed Tn" labels, 9 hospitals) (docs/problem.md 2.6)
 - 2026-12-12 main: created data/hospital_tier_overlay.csv (9 assumed tiers) and docs/eval-clips.md (no clips yet)
 - 2026-12-12 backend-distributed-systems: wrote docs/architecture-backend.md covering tables, idempotency and merge rule, versions and ambulance contention, WebSocket details, replay and demo clock, retention and handoff stub (docs/architecture-backend.md)
+- 2026-12-12 sre-reliability: wrote failure-mode table (15 rows), 11 demo SLO gates, /t3/health contents, clean-ZIP checklist, the OSRM-down failure demo script (needs a fault-injection switch) and non-goals (docs/failure-modes.md)
