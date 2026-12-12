@@ -509,7 +509,7 @@ Status: Q1–Q11 answered by trauma-ems-clinician on 2026-12-11; tiers confirmed
      - alert-time level (P1/P2/P3/UNKNOWN); at `T_depart` the crew priority (RED/YELLOW/GREEN, one per incident) may replace it as "level", under the rule in section 2.3
      - ambulance call sign and ETA to the scene; after `T_depart`, ETA to this hospital
      - `transfer_flag`: set when the patient goes to the nearest hospital for stabilisation and this hospital is the capable one pre-alerted for a possible transfer
-     - the pre-alert goes to the receiving hospital only, and each send is logged (field names and size, never values)
+     - the pre-alert goes to the receiving hospital only, and pre-alert sends appear as timeline events with no clinical content
      - no snapshot in v1: a hospital does not need the scene image to prepare, and it is the most identifying item. Backend and architecture should drop the hospital snapshot channel for v1.
    - **Never send:** names, number plates, faces, or any item in the "Never" list in section 2.3.
    - **Future work (not in v1): Stage 2, at `T_depart` (crew update), per patient.** This is health data. If it is ever built, it needs its own review of the DPDP Act 2023 obligations, consent and access design, and a hospital-side agreement first:

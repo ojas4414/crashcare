@@ -242,3 +242,8 @@
 - **Options considered:** edit three documents separately; one amendments list (chosen).
 - **Reason:** An implementer should not have to merge three documents.
 - **Owner:** tech-lead-architect; approved by Ojas 2026-12-12.
+
+## 2026-12-13: Day 3 decisions
+- **Decision:** (1) A19 confirmed: phone-reported alert level defaults to P2, swept P1 to P3. (2) Q9 wording fixed: "pre-alert sends appear as timeline events with no clinical content". (3) `triage`/`immediate_threat` renamed to `crew_priority`/`stabilise_first` in architecture.md 4.2, 4.5, 4.6 in place. (4) Clip rule: detection stays only if `check_clips.py` passes with at least one own, synthetic or confirmed clip by the end of Day 3; detection v0 is time-boxed to 3 hours. (5) The idea document (`docs/idea-doc.md`) states the NH-65 hospital gap only as "capability is unpublished"; overlay and simulator numbers appear only as SIMULATED or ASSUMPTION with p; no invented cost figures.
+- **Reason:** Keeps the idea doc inside the evidence firewall and caps detection effort.
+- **Owner:** Ojas (approved 2026-12-13).

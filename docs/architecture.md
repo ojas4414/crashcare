@@ -61,7 +61,7 @@ theme3/
     eta_matrix.json   precomputed, shipped (built by geospatial-routing-engineer)
     routes_demo.json  cached route geometries for the demo incidents
     ambulances.csv    bases and units (synthetic until sourced; labelled)
-    tier_overlay.csv  OPTIONAL hospital tier labels marked ASSUMPTION/synthetic (see open question 1)
+    (hospital_tier_overlay.csv lives in the repo-level data/ folder; see Amendment 3.9)
     events/           CrashEvent JSON from offline detection, one file per clip
   static/index.html   operator dashboard; hospital.html for the hospital screen
   simulator/          sim.py, params.py, report.py (Day 5)
@@ -110,14 +110,13 @@ All times are UTC ISO-8601 strings with "Z". All durations are minutes as floats
 | `camera_id` | or null |
 | `t0_basis` | "ground_truth" (simulation), "frame_timestamp" (camera), "operator_estimate" (call; the operator may type an estimate, else `t_report` is used and M1 is flagged "not measurable") |
 | `ts` | `{t0, t_report, t_confirm, t_dispatch, t_scene, t_depart, t_hosp1, t_capable}`; each is a time or null |
-| `triage` | null until `t_depart`, then "RED", "YELLOW", "GREEN" (crew re-triage, entered by the operator in the demo) |
-| `immediate_threat` | bool; the section 2.3 override trigger (airway, uncontrolled bleeding, cardiac arrest) |
-| `serious` | bool or null. **Ground truth, simulation only.** Never set in live use. |
+| `crew_priority` | null until `t_depart`, then "RED", "YELLOW", "GREEN"; one value per incident, set by the operator from the crew's report (no criteria, counts or injury detail) |
+| `stabilise_first` | bool; ticked by the operator (the section 2.3 override trigger); which threat is never recorded or broadcast |
 | `ambulance_id` | or null |
 | `assignment` | current Assignment (4.5) or null |
 | `first_hospital_id`, `first_hospital_capable` | set at `t_hosp1` |
 | `transfer` | `{needed, to_hospital_id}`; needed when the first hospital is not capable |
-| `override_log` | list of `{at, by, field, from, to, reason}` (the reason is mandatory) |
+| `override_log` | list of `{at, by, field, from, to, reason}` (`reason` is mandatory and is one of five codes: `CREW_REQUEST_STABILISE_FIRST`, `ROAD_BLOCKED_OR_ETA_WRONG`, `HOSPITAL_CALLED_NOT_ACCEPTING`, `LOCAL_PROTOCOL`, `OTHER`; no free text) |
 | `reject_reason` | when REJECTED |
 | `simulated_motion` | bool; true if the demo clock moved the ambulance, not a crew |
 | `version` | int, +1 on each change (optimistic concurrency for two operators) |
@@ -129,7 +128,7 @@ REPORTED [t_report] --confirm--> CONFIRMED [t_confirm] --accept assignment--> DI
    |                                                                               | arrive at scene
    +--reject--> REJECTED (terminal)                                                 v
                                                                                ON_SCENE [t_scene]
-                                                                                    | leave with patient (+ triage)
+                                                                                    | leave with patient (+ crew_priority)
                                                                                     v
                                                                               TRANSPORTING [t_depart]
                                                                                     | arrive at first hospital
@@ -141,7 +140,7 @@ REPORTED [t_report] --confirm--> CONFIRMED [t_confirm] --accept assignment--> DI
 
 Rules: a camera incident cannot leave REPORTED except by an operator action (`confirm` or `reject`); no assignment is accepted before CONFIRMED. A call-entered incident is created already as REPORTED and the operator confirms it in the same screen (one click). `t_dispatch` is set when the operator accepts the assignment; the crew notification is the handoff stub (decision for A7; see section 9). Backwards transitions are not allowed; a mistake is fixed with a new `override_log` entry.
 
-**Metric helpers** (in `incidents.py`, used by the simulator too): `m1 = t_dispatch - t0`, `m2 = t_capable - t0`, `m3 = t_hosp1 - t0`, each in minutes; M2 and M3 are reported for serious casualties only (`serious` true, simulation).
+**Metric helpers** (in `incidents.py`, used by the simulator too): `m1 = t_dispatch - t0`, `m2 = t_capable - t0`, `m3 = t_hosp1 - t0`, each in minutes; M2 and M3 are reported for serious casualties only; "serious" is simulation ground truth held by the simulator, not a field of the Incident.
 
 ### 4.3 Ambulance
 
@@ -166,7 +165,7 @@ Added by the loader (never stored in the CSV): `capable` = tier in (T1, T2); `de
  prealert_hospital_id,    # the capable hospital to pre-alert; null if none
  reason_code,             # "capable_within_caps", "cap_exceeded", "no_capable_found", "green_nearest", "life_threat_override", "designated_preferred", "mode_nearest"
  reason,                  # human-readable sentence the dashboard shows verbatim
- inputs: {level_used, triage, caps: {abs_min, extra_min}, margin_min, tier_required},
+ inputs: {level_used, crew_priority, stabilise_first, caps: {abs_min, extra_min}, margin_min, tier_required},
  eta_source,              # "precomputed", "osrm", "straightline"; straightline shows an ESTIMATE badge
  override: null or {by, at, field, from, to, reason}
 }
@@ -191,20 +190,20 @@ route(a, b)
 assign(incident, ambulances, hospitals, eta_matrix, params=None)
     incident: Incident (4.2); ambulances: list (4.3); hospitals: list (4.4); eta_matrix: result of eta_matrix()
     params (optional dict): {"mode": "capable" | "nearest", "caps": {"red": {"abs": 60, "extra": 30}, "yellow": {"abs": 60, "extra": 20}},
-                             "margin": {"red": 10, "yellow": 15}, "triage": None | "RED" | "YELLOW" | "GREEN", "immediate_threat": False}
+                             "margin": {"red": 10, "yellow": 15}, "crew_priority": None | "RED" | "YELLOW" | "GREEN", "stabilise_first": False}
     returns Assignment (4.5)
     Pure: no I/O, no clock, no randomness, no mutation of its inputs. Same inputs, same output.
 ```
 
 `mode` "nearest" returns the nearest hospital as the recommendation; it is the baseline arm of the simulator and the "nearest" column of the dashboard. `params` exists so the simulator can run the section 2.4 sweeps without a second implementation of the rule. Ambulance choice: nearest free ambulance by ETA to the scene (ties by id).
 
-Level used: if `triage` is given (crew re-triage at `t_depart`), RED/YELLOW/GREEN is used (stage "final"); else the alert-time level maps P1 to RED, P2 and UNKNOWN to YELLOW, P3 to GREEN (stage "provisional"). Rule and numbers are those in problem.md 2.3 and are not restated here.
+Level used: if `crew_priority` is given (set by the operator at `t_depart`), RED/YELLOW/GREEN is used (stage "final"); else the alert-time level maps P1 to RED, P2 and UNKNOWN to YELLOW, P3 to GREEN (stage "provisional"). Rule and numbers are those in problem.md 2.3 and are not restated here.
 
 ## 5. Channels and messages
 
 Both channels are server-to-client only. Operator actions are REST calls. Envelope: `{"type", "seq", "ts", "payload"}`; `seq` is per-hub and increases by 1, so a client can detect a gap and call `GET /t3/snapshot`.
 
-**`/ws/t3` (operators, control room, NHAI view).** No health data on this channel.
+**`/ws/t3` (operators, control room, NHAI view).** No patient-level clinical detail on this channel.
 - `hello` (server info, `eta_source` mode, `tier_labels_synthetic` flag)
 - `snapshot` (on connect: open incidents, ambulances)
 - `incident.created`, `incident.updated` (full Incident; includes the `ts` timestamps)
@@ -214,12 +213,11 @@ Both channels are server-to-client only. Operator actions are REST calls. Envelo
 - `system.status` (for example `eta_source` degraded to straightline, OSRM down)
 
 **`/ws/t3/hospital/{hospital_id}?token=...` (receiving hospital only).**
-- `prealert.stage1` (provisional: ETA, alert-time level, mechanism text, "possible capable-hospital transfer" flag)
-- `prealert.stage2` (after crew re-triage: age band, sex, injuries, vitals; health data)
+- `prealert.stage1` (contents per Amendment 3.6: ETA, alert level or `crew_priority`, mechanism flags, `transfer_flag`; no free text, no snapshot)
 - `prealert.cancelled`
-Every connect and every Stage-2 send is written to `t3_access_log`. Stage-2 content is never written to the general channel, the timeline or the handoff log. In the demo, Stage-2 values are typed by the operator from a scripted scenario and labelled SIMULATED. The token is a per-hospital static value from the seed (demo-grade; ASSUMPTION; real auth is out of scope and goes in the README limitations).
+There is no Stage-2 channel and no access log in v1 (Amendments, cut 2). The token is a per-hospital static value from the seed and a typo guard, not authentication (demo-grade; ASSUMPTION; goes in the README limitations).
 
-**REST (minimal):** `POST /t3/events` (CrashEvent), `POST /t3/incidents` (operator entry), `POST /t3/incidents/{id}/confirm`, `/reject`, `/assignment/accept`, `/assignment/override`, `/advance` (scene, depart with triage, hospital, capable), `GET /t3/snapshot`, `GET /t3/incidents`, `GET /t3/health`. Exact bodies are the backend's to finish from section 4.
+**REST (minimal):** `POST /t3/events` (CrashEvent), `POST /t3/incidents` (operator entry), `POST /t3/incidents/{id}/confirm`, `/reject`, `/assignment/accept`, `/assignment/override`, `/advance` (scene, depart with `crew_priority`, hospital, capable), `GET /t3/snapshot` (operator state only), `GET /t3/incidents`, `GET /t3/incidents/{id}`, `GET /t3/health`; demo-only endpoints per Amendment 3.7. Exact bodies are the backend's to finish from section 4.
 
 ## 6. ETA assumptions and OSRM fallback
 
@@ -238,7 +236,7 @@ Every connect and every Stage-2 send is written to `t3_access_log`. Stage-2 cont
 | 3 (13 Dec) | App skeleton, `db.py`, `hub.py`, `POST /t3/events`, incident created, WebSocket to a plain page; first real CrashEvent files from the detector if ready | Events hand-written if detector is late (fallback decided in the red-team cut list); ETAs straight-line |
 | 4 (14 Dec) **end-to-end skeleton** | Replay -> incident -> operator confirm -> `assign()` -> Assignment on map -> timeline timestamps, all through the real service and WebSocket | Hand-written events; straight-line ETAs; synthetic ambulances; tiers from `tier_overlay.csv`; simulated ambulance motion |
 | 5 (15 Dec) | Precomputed ETA matrix shipped; full `rules.py` (caps, margins, override, designated tie-break); simulator v1 using `assign()` | Ambulance bases synthetic unless sourced; detector events real if ML delivered |
-| 6 (16 Dec) | Dashboard decision screen (nearest vs recommended, ETA difference, reason, override log); hospital screen and pre-alert channel; M1-M3 timeline panel; simulator sweeps | Stage-2 data scripted; handoff is a stub |
+| 6 (16 Dec) | Dashboard decision screen (nearest vs recommended, ETA difference, reason, override log); hospital screen and pre-alert channel; M1-M3 timeline panel; simulator sweeps | Handoff is a stub; no Stage-2 |
 | 7 (17 Dec) | Failure demo (OSRM down), clean-ZIP test, README, simulator report | 108/112 integration stays SIMULATED |
 | 8 (18 Dec) | **Integration freeze at start of day**; video and deck on the frozen build | |
 | 9 (19 Dec) | Submit; only fixes for blockers | |
@@ -247,7 +245,7 @@ Never faked silently: detection is replayed (flagged `replayed`), ambulance moti
 
 ## 8. Simulator reuse
 
-`simulator/sim.py` generates synthetic incidents (dicts of type 4.2 with `t0_basis` "ground_truth" and `serious` set), copies the ambulance list per run, and calls `assign()` with `params` per arm: baseline and detection-only use `mode="nearest"`; matching-only and full use `mode="capable"`. It reads travel times from the same `eta_matrix()` result (precomputed, so no network). It then applies the section 2.4 delays, scene time, stabilise-and-refer delay and transfer leg itself, fills `ts`, and computes M1-M3 with the helpers in `incidents.py`. Reporting delay, confirmation delay, coverage and recall are sampled in the simulator, not in `assign()`. Common random numbers: the simulator draws one set of random values per crash and reuses it across arms. The simulator never touches HTTP, the DB or the hub. Outputs are stamped SIMULATED.
+`simulator/sim.py` generates synthetic incidents (dicts of type 4.2 with `t0_basis` "ground_truth"; the simulator keeps its own "serious" ground truth beside each incident, never inside the Incident), copies the ambulance list per run, and calls `assign()` with `params` per arm: baseline and detection-only use `mode="nearest"`; matching-only and full use `mode="capable"`. It reads travel times from the same `eta_matrix()` result (precomputed, so no network). It then applies the section 2.4 delays, scene time, stabilise-and-refer delay and transfer leg itself, fills `ts`, and computes M1-M3 with the helpers in `incidents.py`. Reporting delay, confirmation delay, coverage and recall are sampled in the simulator, not in `assign()`. Common random numbers: the simulator draws one set of random values per crash and reuses it across arms. The simulator never touches HTTP, the DB or the hub. Outputs are stamped SIMULATED.
 
 ## 9. Decisions made here and open questions
 
@@ -263,13 +261,13 @@ Open for Ojas:
 
 ## 10. For backend-distributed-systems (details I did not decide)
 
-- Table definitions for `t3_incidents` (JSON text plus indexed status and time), `t3_events`, `t3_assignments`, `t3_timeline` (append-only), `t3_ambulances`, `t3_access_log`, `t3_handoff`; SQLite and Postgres compatibility as in ClearPath's `db.py`.
+- Table definitions for `t3_incidents` (JSON text plus indexed status and time), `t3_events`, `t3_assignments`, `t3_timeline` (append-only), `t3_ambulances`, `t3_handoff` (6 tables); SQLite only.
 - Idempotency and ordering: `event_id` uniqueness, `version` checks on transitions (409 on conflict), and whether two camera events near the same point and time (for example within 2 minutes; the number is unsure) merge into one incident.
 - WebSocket details: heartbeat, slow-client queue limit (ClearPath's queues are unbounded), reconnect and `seq` gap recovery, per-hospital token check.
 - Replay script behaviour: preserve original gaps scaled by a speed factor; re-run safe because of idempotency.
 - The demo clock that moves ambulances: where it lives, how to pause it, how it marks `simulated_motion`.
-- Snapshot retention job (24 h for unconfirmed or rejected; legal hold for confirmed) and what the access log records.
-- Handoff stub payload and optional webhook; payload must carry no Stage-2 data.
+- Snapshot purge function (24 h for unconfirmed or rejected; confirmed per Amendment A-8, 5.1).
+- Handoff stub payload (one `t3_handoff` row, `simulated: true`, whitelist); payload must carry no clinical data and no `serious`.
 
 ## 11. For sre-reliability (details I did not decide)
 
@@ -281,7 +279,7 @@ Open for Ojas:
 
 ## Amendments (v1.1, 2026-12-12)
 
-Source: the red-team Day 2 review (`docs/reviews/day2-architecture.md`, items 3.2 to 3.14) and Ojas's approved cuts and fixes of 2026-12-12. This section is the single merged list; nobody needs to reconcile the three architecture files by hand. Item numbers below are the review's. Review item 3.1 (T_dispatch wording in problem.md) is the domain lead's edit; A-9 here already states the rule.
+Source: the red-team Day 2 review (`docs/reviews/day2-architecture.md`, items 3.2 to 3.14) and Ojas's approved cuts and fixes of 2026-12-12. This section is the single merged list; nobody needs to reconcile the three architecture files by hand. Item numbers below are the review's. Sections 4.2, 4.5, 4.6 were updated in place on 2026-12-13 to these names (`crew_priority`, `stabilise_first`, no `serious`, enumerated override reasons). Review item 3.1 (T_dispatch wording in problem.md) is the domain lead's edit; A-9 here already states the rule.
 
 ### Cuts adopted (ten, from review section 2)
 1. SQLite only; no Postgres, no `USE_PG` path in `theme3/db.py`. Docker is "supported" only if it passes the clean-ZIP Docker item; otherwise the README says "untested".

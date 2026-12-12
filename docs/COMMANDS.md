@@ -114,11 +114,11 @@ Order matters: the idea document is the safety net, so it comes first. Ground ru
 
 **3.1 Idea document (8 official points), submit it**
 ```
-Use the road-safety-domain-lead subagent. Read CLAUDE.md, docs/submission-guidelines.md and docs/problem.md (section 9 maps the 8 points). Write docs/idea-document.md covering the 8 required points: Theme, Problem (the 50-word statement), Road users and place (NH-65 stretch), Solution (the five-step flow; diagram from docs/architecture.md), Novelty (the approved line), Expected impact (mechanism, M1/M2/M3, decomposition; no preliminary numbers; "SIMULATED results by Day 8"), Evidence (sourced rows only; the NH-65 hospital capability gap is stated as "unpublished", no single N-of-M-km percentage), Feasibility (who deploys, cost lines "to be quoted", shadow-mode pilot). Mark every number sourced, ASSUMPTION, DERIVED or SIMULATED. No claims about detection accuracy.
+Use the road-safety-domain-lead subagent. Read CLAUDE.md, docs/submission-guidelines.md and docs/problem.md (section 9 maps the 8 points). Write docs/idea-doc.md covering the 8 required points: Theme, Problem (the 50-word statement), Road users and place (NH-65 stretch), Solution (the five-step flow; diagram from docs/architecture.md), Novelty (the approved line), Expected impact (mechanism, M1/M2/M3, decomposition; no preliminary numbers; "SIMULATED results by Day 8"), Evidence (sourced rows only; the NH-65 hospital capability gap is stated as "unpublished", no single N-of-M-km percentage), Feasibility (who deploys, cost lines "to be quoted", shadow-mode pilot). Mark every number sourced, ASSUMPTION, DERIVED or SIMULATED. No claims about detection accuracy.
 ```
 Then you read it, export it, and submit it on Unstop before moving on. Then:
 ```
-Use the red-team-judge subagent to review docs/idea-document.md against docs/submission-guidelines.md; return the text and I'll save it to docs/reviews/day3-idea-doc.md.
+Use the red-team-judge subagent to review docs/idea-doc.md against docs/submission-guidelines.md; return the text and I'll save it to docs/reviews/day3-idea-doc.md.
 ```
 
 **3.2 Core service skeleton** (tech-lead delegates to backend; Ojas owns the structure; show the plan first)
@@ -126,7 +126,7 @@ Use the red-team-judge subagent to review docs/idea-document.md against docs/sub
 Use the backend-distributed-systems subagent. Read CLAUDE.md, docs/decisions.md, docs/architecture.md (including Amendments v1.1), docs/architecture-backend.md. Propose the minimal file layout under theme3/ and the plan for: contracts.py (plain dicts, hand validation), db.py (SQLite only, 2 s busy timeout), the t3_ tables that remain after the cuts, incidents.py (state machine with idempotent transitions and the timestamps for M1/M2/M3), hub.py (two channels, seq, heartbeat, bounded queues), app.py on port 8100, replay.py (event_id idempotency, POST /t3/demo/reset), a handoff stub row. Plan first; after I say "go", make the edits. Operator view carries alert level P1/P2/P3/UNKNOWN only: no clinical detail, no `serious`.
 ```
 
-**3.3 Detection v0 (time-boxed to the end of Day 3)**
+**3.3 Detection v0 (time-boxed to 3 hours, and to the end of Day 3)**
 ```
 Use the ml-cv-engineer subagent. Read CLAUDE.md, docs/problem.md section 2.3 (camera can only set P2 or UNKNOWN), docs/eval-clips.md and docs/architecture.md. Clone ../video-platform and record its origin, licence and commit in docs/eval-clips.md. Propose the smallest offline detector: pretrained detector + simple tracker + 2 event rules, run on recorded clips, emitting CrashEvent JSON for the replay. Clips: only own or synthetic clips may be shown in the demo and video; list every clip with source and licence in docs/eval-clips.md and run theme3/scripts/check_clips.py. Plan first.
 ```
