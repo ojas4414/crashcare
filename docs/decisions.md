@@ -159,4 +159,22 @@
 - **Options considered:** shared hub with ClearPath vs separate; pydantic models vs dicts; live OSRM on the demo path vs precomputed first; separate rule code in the simulator vs one shared `assign()`; `T_dispatch` at operator accept vs at crew acknowledgement (no crew app in v1).
 - **Reason:** One coherent critical path, a clean run from the ZIP without network, the same rule in the dashboard and the simulator, and health data kept off the general channel.
 - **Owner:** tech-lead-architect.
-- **Status:** Proposed; Ojas to confirm. Items 6 and 8 also need the domain lead to agree the wording.
+- **Status:** Confirmed by Ojas, 2026-12-12 (items 6 and 8: wording still to be agreed by the domain lead).
+
+## 2026-12-12: Hospital tier overlay for the demo
+- **Decision:** Option (a). Ship `data/hospital_tier_overlay.csv` with assumed tiers for 8–10 hospitals. Every screen and the README show a banner: assumed tiers, not verified. The domain lead and clinician agree the banner wording. The headline "N of M km" figure uses only the real hospital file (`data/hospitals_nh65.csv`), never the overlay. Nakrekal stays "unverified" in the real file.
+- **Options considered:** (a) overlay of assumed tiers with a banner; (b) wait for a phone audit (unlikely before Day 5); (c) demo on the real file with "no capable hospital known" (honest, but no matching to show).
+- **Reason:** The real file has no confirmed tier, so `assign()` could never find a capable hospital. The overlay lets the demo show matching, and the banner and the real-file-only headline keep the claim honest.
+- **Owner:** Ojas (approved 2026-12-12).
+
+## 2026-12-12: Schedule freeze and the five smaller architecture items
+- **Decision:** Freeze at the end of Day 7. Also accepted: `T_dispatch` is the moment the operator accepts the assignment; contracts are plain dicts; manual incidents have no M1 outside simulation (labelled in the UI and docs); the demo ambulance clock is simulated and flagged `simulated_motion`; the offline map is drawn without tiles.
+- **Options considered:** freeze end of Day 8 (video and deck also due); freeze end of Day 7 (chosen). Pydantic models vs plain dicts. Operator clicks only vs a flagged simulated clock.
+- **Reason:** Leave Day 8 for the video, deck and final checks; keep code annotation-free; make a clean-ZIP demo work offline.
+- **Owner:** Ojas (approved 2026-12-12).
+
+## 2026-12-12: Day 2 review sequence and clip rule
+- **Decision:** backend-distributed-systems writes `docs/architecture-backend.md` (tables, idempotency, WebSocket details); sre-reliability then writes `docs/failure-modes.md` (failure table, SLOs); neither edits `architecture.md`, both link to it. red-team-judge then reviews `architecture.md` and both files, returns text, and the main session saves it to `docs/reviews/day2-architecture.md`. Every evaluation clip is listed with source and licence in `docs/eval-clips.md`; any clip with an unverified source or licence is excluded from the demo and video until confirmed; synthetic or self-recorded clips are the fallback.
+- **Options considered:** one combined document; separate documents with `architecture.md` frozen (chosen).
+- **Reason:** Keeps the confirmed architecture stable and each owner's file separate.
+- **Owner:** Ojas (approved 2026-12-12).
