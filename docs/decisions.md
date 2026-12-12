@@ -153,3 +153,10 @@
 - **Options considered:** quote 60%; quote a 0–100% range; state that capability is unpublished (chosen).
 - **Reason:** Only 5 of 5,467 capability fields are sourced; either number would mostly reflect audit coverage.
 - **Owner:** Ojas (approved 2026-12-12 as fallback rule); wording for the idea document is a recommendation.
+
+## 2026-12-12: CrashCare technical contracts (Day 2)
+- **Decision:** (1) Separate WebSocket hubs: `/ws/t3` for operators with no health data, `/ws/t3/hospital/{id}` for pre-alerts; service on port 8100. (2) Contracts are plain dicts validated in `theme3/contracts.py`, not pydantic models, so the code stays annotation-free. (3) Every location is snapped to a 1 km crash point (`P000`..`P149`), so ETAs are table lookups. (4) ETA order is precomputed matrix, then optional live OSRM, then a flagged straight-line fallback (haversine x 1.3 at 60 km/h, both ASSUMPTION). (5) `assign(incident, ambulances, hospitals, eta_matrix, params)` is pure; `params["mode"]` ("nearest" or "capable") and the caps and margins let the simulator reuse it for all four arms. (6) `T_dispatch` = the operator accepts the assignment (answer to A7; crew notification is the handoff stub). (7) The hospital `tier` column is authoritative; the service does not recompute it. (8) Demo tier labels, if needed, come from an optional `tier_overlay.csv` marked ASSUMPTION/synthetic and shown on every screen. Full text in `docs/architecture.md`.
+- **Options considered:** shared hub with ClearPath vs separate; pydantic models vs dicts; live OSRM on the demo path vs precomputed first; separate rule code in the simulator vs one shared `assign()`; `T_dispatch` at operator accept vs at crew acknowledgement (no crew app in v1).
+- **Reason:** One coherent critical path, a clean run from the ZIP without network, the same rule in the dashboard and the simulator, and health data kept off the general channel.
+- **Owner:** tech-lead-architect.
+- **Status:** Proposed; Ojas to confirm. Items 6 and 8 also need the domain lead to agree the wording.
