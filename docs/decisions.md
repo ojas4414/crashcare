@@ -185,3 +185,20 @@
 - **Reason:** A named hospital next to a tier can be read as a judgment on a real facility; the overlay exists only so matching can be demonstrated.
 - **Owner:** trauma-ems-clinician; Ojas to confirm the dropped hospital and the count of 9.
 - **Status:** Proposed; Ojas to confirm.
+
+## 2026-12-12: Backend details (Day 2)
+- **Decision:**
+  - Single worker, with a `t3_` schema of nine tables and no hospitals table.
+  - Idempotency key is `event_id`, or `run_id:event_id` for replays.
+  - Camera events merge into open incidents at the same or adjacent point within 120 s (ASSUMPTION); REJECTED incidents are not merged into.
+  - Every mutating call sends `version`: a mismatch where the target state is already reached returns 200, any other returns 409.
+  - Ambulance claim is a conditional update inside the accept transaction.
+  - Per-hub `seq` plus `epoch`; bounded queues (100) with disconnect on overflow; snapshot-based recovery.
+  - Stage-2 held in memory only.
+  - Handoff is an outbox with a whitelist payload.
+  - Retention uses `t3_snapshots` with a hold set at confirmation.
+  - The demo clock is a background task that writes incident-time `ts` and flags `simulated_motion`.
+- **Options considered:** never merge; last-write-wins versions; Stage-2 persisted in a table; inline webhook; unbounded or drop-oldest queues; wipe the DB on every replay. Details are in `docs/architecture-backend.md`.
+- **Reason:** safe retries, no silenced real crash, no health data on disk, and the demo path needs no network.
+- **Owner:** backend-distributed-systems.
+- **Status:** Proposed; Ojas to confirm (open questions 1 to 5 in the file). Also needs `problem.md` 2.1 to say T_dispatch = operator accepts.
