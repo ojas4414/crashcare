@@ -1,7 +1,7 @@
 import json
 import os
 
-from theme3 import contracts, db
+from theme3 import contracts, db, proposal
 
 ACTIONS = {
     "confirm": (("REPORTED",), "CONFIRMED", "t_confirm"),
@@ -140,11 +140,17 @@ def act(c, incident_id, action, data, actor, at):
     messages = []
     if action == "accept":
         amb = data["ambulance_id"]
+        proposed = proposal.propose(c, doc)
         claim_ambulance(c, amb, incident_id, at)
         n = c.execute("SELECT COUNT(*) AS n FROM t3_assignments WHERE incident_id=?", (incident_id,)).fetchone()["n"] + 1
         aid = "ASG-%s-%d" % (incident_id[4:], n)
         assignment = {"schema_version": 1, "assignment_id": aid, "incident_id": incident_id, "stage": "final",
                       "status": "accepted", "ambulance_id": amb}
+        if proposed:
+            assignment["proposal"] = {k: proposed[k] for k in ("nearest", "recommended", "eta_diff_min", "transfer_flag",
+                                                                 "prealert_hospital_id", "reason_code", "reason", "eta_source")}
+            if proposed["ambulance"] and proposed["ambulance"]["ambulance_id"] != amb:
+                assignment["proposal"]["operator_chose_other_ambulance"] = True
         c.execute(
             "INSERT INTO t3_assignments (assignment_id, incident_id, n, stage, status, ambulance_id, created_at, updated_at, doc)"
             " VALUES (?,?,?,?,?,?,?,?,?)",
@@ -152,6 +158,8 @@ def act(c, incident_id, action, data, actor, at):
         )
         doc["ambulance_id"] = amb
         doc["assignment"] = {"assignment_id": aid, "status": "accepted", "ambulance_id": amb}
+        if proposed:
+            doc["assignment"].update({k: proposed[k] for k in ("recommended", "prealert_hospital_id", "transfer_flag", "reason", "eta_source")})
         payload = contracts.handoff_payload(doc, amb)
         c.execute(
             "INSERT INTO t3_handoff (handoff_id, incident_id, created_at, simulated, payload) VALUES (?,?,?,1,?)",
@@ -172,6 +180,10 @@ def act(c, incident_id, action, data, actor, at):
     if action == "accept":
         db.add_timeline(c, incident_id, at, "handoff", "system", None, None, doc["version"], {"simulated": True})
     messages.insert(0, ("incident.updated", contracts.operator_view(doc)))
+    if action == "confirm":
+        proposed = proposal.propose(c, doc)
+        if proposed:
+            messages.append(("assignment.proposed", proposed))
     return doc, True, messages
 
 

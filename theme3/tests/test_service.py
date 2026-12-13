@@ -251,13 +251,14 @@ def test_two_channels_broadcast_with_independent_seq(client):
         updated = ops.receive_json()
         assert updated["type"] == "incident.updated" and updated["seq"] == created["seq"] + 1
         assert updated["payload"]["status"] == "CONFIRMED"
+        assert ops.receive_json()["type"] == "assignment.proposed"
         client.post("/t3/events", json=event())
         do(client, i, "confirm")
         do(client, i, "assignment/accept", ambulance_id="A01")
-        types = [ops.receive_json()["type"] for _ in range(3)]
-        assert types == ["incident.updated", "assignment.updated", "ambulance.updated"]
+        types = [ops.receive_json()["type"] for _ in range(4)]
+        assert types == ["incident.updated", "assignment.updated", "ambulance.updated", "prealert.status"]
         assert hub_ops.hospital("H001").seq == 0
-        assert hub_ops.operator.seq == snap["seq"] + 5
+        assert hub_ops.operator.seq == snap["seq"] + 7
 
 
 def test_hospital_channel_rejects_bad_token(client):
