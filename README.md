@@ -6,7 +6,7 @@ Routes seriously injured highway crash victims to the nearest hospital that can 
 
 > **DEMO ONLY: hospital tiers are ASSUMED, not verified, and are not a rating of any hospital. Not for real dispatch.**
 
-> Work in progress (build 11–19 Dec 2026). Sections marked _TODO_ are placeholders. Simulated results are labelled SIMULATED; assumptions are labelled ASSUMPTION.
+> Build of 11–19 Dec 2026. Simulated results are labelled SIMULATED; assumptions are labelled ASSUMPTION. Detection is an offline prototype and is not evaluated.
 
 ## 1. Theme and problem
 Theme 03: Emergency Care that Saves Crash Victims. Demo place: NH-65 in Telangana, 150 km from the Hyderabad Outer Ring Road towards Kodad.
@@ -24,13 +24,48 @@ Novelty: NHAI says take victims to the nearest hospital; PM-RAHAT/112 points to 
 
 **Tier key.** T1, T2 and T3 are project capability bands, not an official grading. T2 (assumed-capable) means a 24x7 emergency department, surgeon, orthopaedic surgeon, anaesthetist, operating theatre, CT, blood and an ICU with ventilator; T3 stabilises and refers. Tiers in this demo are ASSUMED for 9 hospitals and shown as `assumed T2`; the real hospital file has no confirmed tier. T1 is not used in v1.
 
-_TODO: one screenshot of the dispatcher decision screen._
-
 ## 3. How it works
-_TODO: architecture diagram and data flow (from `docs/architecture.md`)._ CrashCare is a separate lightweight service in `theme3/`; detection is an offline prototype that is not evaluated (recall and false-alarm rate not measured); the demo replays its events as JSON.
+CrashCare is a separate lightweight service in `theme3/` (FastAPI, SQLite, port 8100); no torch or xgboost is needed to run it. Detection is an offline prototype that is not evaluated (recall and false-alarm rate not measured); the demo replays pre-made events as JSON.
+
+```
+ ALERT SOURCES                  theme3 service (FastAPI :8100)                      SCREENS
+ camera events (replayed JSON)  --------------------------------------------
+   -> replay.py --POST /t3/events-->  incidents.py  state machine, timestamps T0..T_capable
+ operator call entry                        |   a human confirms every alert
+   --POST /t3/incidents------------>        v
+                                      rules.py   assign() and compare_destinations()   (pure functions)
+                                            |      uses eta.py: precomputed OSRM matrix, else straight line (ESTIMATE)
+                                            v
+                                      db.py (SQLite, t3_ tables)    hub.py (one hub per channel)
+                                                                       |
+                                                                       +-- /ws/t3 ------------------> operator screen
+                                                                       +-- /ws/t3/hospital/{id} ----> hospital Stage-1 screen
+                                      handoff stub (simulated; no 108/112 integration)
+
+ simulator/ imports the same assign(), compare_destinations() and eta.py: the dashboard and the report cannot disagree about the rule.
+```
+
+Flow: alert in (camera event or operator-entered call) → operator confirms or rejects → the rule recommends a destination and an ambulance (nearest free by ETA) → operator accepts (this is T_dispatch) → crew legs are advanced with a demo clock labelled "simulated" → the hospital that should be warned gets a Stage-1 pre-alert (ETA, alert level, crew priority, mechanism flags, transfer flag; no patient detail) → the timeline gives M1, M2 and M3.
+
+The rule (clinician-approved wording in [`docs/problem.md`](docs/problem.md) 2.3): for a RED or YELLOW incident go to the nearest assumed-capable (T2 or above) hospital if it is within 60 min and within 30 (RED) or 20 (YELLOW) min of the nearest emergency department; otherwise go to the nearest emergency department, flag transfer and pre-alert the capable one. GREEN goes to the nearest emergency department. A "stabilise first" tick by the operator always sends to the nearest. A designated (PM-RAHAT) hospital is preferred only among capable hospitals within a margin, never at the cost of a lower tier. All caps and margins are ASSUMPTIONS.
+
+**Failure demo.** With `CRASHCARE_DEMO=1`, `POST /t3/demo/fault {"matrix_off": true}` makes every ETA a straight-line estimate: the ETA SOURCE chip turns amber and reads ESTIMATE, `/t3/health` reports `eta_source: straightline`, and nothing else breaks. `{"matrix_off": false}` restores it. A matching test is in `theme3/tests/test_eta.py`.
 
 ## 4. Setup and run
-_TODO: commands for a clean clone (no torch/xgboost needed to run the demo)._
+Needs Python 3.12 (3.10 or later should work) and nothing else; the demo makes no network calls.
+
+```powershell
+git clone https://github.com/ojas4414/crashcare.git; cd crashcare
+py -3.12 -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r theme3\requirements.txt
+python -m pytest theme3\tests -q                 # tests
+$env:CRASHCARE_DEMO = "1"; python -m theme3.app   # service on http://127.0.0.1:8100
+```
+On Linux or macOS: `python3 -m venv .venv && . .venv/bin/activate`, `CRASHCARE_DEMO=1 python -m theme3.app`.
+
+In a browser open `http://127.0.0.1:8100/t3/ui/operator.html`, press **Reset**, then **Demo case 1** or **Demo case 2**, **Confirm**, **Accept assignment**. Use **Open hospital screen** (pick a hospital) in the top bar for the Stage-1 screen. To replay the shipped event file instead: `python -m theme3.replay theme3\data\events --url http://127.0.0.1:8100 --speed 1`.
+
+Other commands: `python -m theme3.simulator.report` (about 2 minutes; writes `docs/impact/report.md`), `python theme3\scripts\slo_check.py` (the SLO gates), `python theme3\scripts\check_clips.py` and `check_firewall.py` (the register and wording checks), `python theme3\scripts\clean_run.py` (builds the ZIP, extracts it, installs into a new venv, runs the tests and a replay). The ZIP builder (`build_zip.py`) needs OpenCV to regenerate the two synthetic clips; running the service does not.
 
 ## 5. Data and components
 
@@ -48,12 +83,43 @@ _TODO: commands for a clean clone (no torch/xgboost needed to run the demo)._
 **Detection status.** Detection is an offline prototype and is not evaluated: the plumbing was tested on two synthetic clips, the detector found 0 vehicles on them, and recall and false-alarm rate were not measured. The demo replays pre-made events.
 
 ## 6. Results, including where it fails
-Metrics (SIMULATED, with vs without the system): M1 crash → dispatch, M2 crash → capable hospital, M3 crash → first hospital (reported next to M2). Night is reported as a slice.
+**Every number below is SIMULATED, with ASSUMED tiers for 9 hospitals chosen by the project team (not a finding), free-flow OSRM travel times, and an assumed stabilise-and-refer delay D = 90 min (no Indian measurement). Detection is not evaluated: coverage and recall are assumptions.** The full report, with the overlay file hash, every parameter and its label, and all tables, is [`docs/impact/report.md`](docs/impact/report.md). There is no single headline gain: the gain depends on p, the share of serious casualties whose nearest emergency department is not capable, which is unpublished for NH-65.
 
-_TODO: results tables, sensitivity charts, detection recall with false alarms per camera-hour, and known failure cases._
+Metrics: M1 crash to dispatch, M2 crash to a capable hospital, M3 crash to the first hospital, always shown together (the system can make M3 later).
+
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped (the 9 assumed tiers). Per-patient means among patients the rule moves to a different hospital than the nearest emergency department (46% of serious casualties in this scenario, because half of them have a nearest emergency department that is not capable by assumption). D = 90 min (ASSUMPTION A11).*
+
+| if p is | mean M2 gain per serious casualty (min) | mean M3 cost per serious casualty (min) |
+|---|---|---|
+| 0.05 | 4.6 | 0.3 |
+| 0.10 | 9.2 | 0.7 |
+| 0.20 | 18.4 | 1.3 |
+| 0.30 | 27.6 | 2.0 |
+| 0.50 | 46.0 | 3.3 |
+
+*Approximate: p times the per-moved-patient mean (DERIVED); p on NH-65 is unpublished. If p is x and D is 90 min, the simulated gain is the row for x.*
+
+*SIMULATED, assumed tiers (9 hospitals). The same quantity as D changes, over all serious casualties, three assumed-tier scenarios.*
+
+| overlay scenario | D = 30 | D = 60 | D = 120 | D = 240 | mean M3 cost |
+|---|---|---|---|---|---|
+| shipped | 16.3 | 28.9 | 54.1 | 104.5 | 3.0 |
+| all nearest-ED capable | -0.5 | -0.5 | -0.5 | -0.5 | 0.5 |
+| sparse capable hospitals (only the two end hospitals T2) | 21.2 | 33.6 | 58.4 | 108.1 | 4.9 |
+
+The M2 gain grows almost one-for-one with D, which is an assumption; and the system looks best where the real hospital landscape is worst, which we do not know.
+
+**Where it fails or does not help**
+- **When the nearest emergency department is already capable** the rule moves no one for capability. In the all-capable scenario the only moves come from preferring a designated hospital, which costs time and gains nothing (the preference vanishes at margin 0).
+- **When the capable hospital is too far** (beyond the caps) the rule keeps the nearest emergency department, flags transfer and pre-alerts the capable one; the delay of the stabilise-and-refer step is then not avoided. The second demo case shows this.
+- **M3 gets later** for every patient who is bypassed past the nearest emergency department (3.0 min on average over all serious casualties in the shipped scenario).
+- **Detection** adds minutes only where nobody calls and only under assumed coverage and recall; it is not evaluated (the detector found 0 vehicles on the two synthetic clips).
+- **Not simulated:** over-triage of patients who did not need a bypass, S1/S2 and ambulance cycle time, a pre-alert benefit, crew capability, live hospital status, the cashless benefit of a designated hospital, and any mortality effect. Minutes are not deaths.
+
+**Reliability gates (MEASURED, loopback, one machine, replayed and synthetic events; with this few samples a maximum is not a p99).** From [`docs/slo-results.md`](docs/slo-results.md): event to `incident.created` received: n = 30, p50 23 ms, max 74 ms (target 2 s); confirm to `assignment.proposed` received: n = 30, p50 38 ms, max 140 ms (target 1 s); 5 events posted during a 30 s database lock: 5 rows, 5 incidents, none lost or duplicated.
 
 ## 7. Demo and pitch links
-_TODO: demo video (≤ 2 min), pitch deck (≤ 10 slides), PoC ZIP. Every link must open in an incognito window._
+Demo video (2 min or less): link to be added at submission (script: [`docs/demo-script.md`](docs/demo-script.md)). Pitch deck (10 slides or fewer): link to be added at submission. PoC ZIP: built by `theme3/scripts/build_zip.py`; link to be added at submission.
 
 ## 8. Team
 Ojas (solo builder).
@@ -79,7 +145,7 @@ Third-party: map and hospital data © OpenStreetMap contributors (ODbL; `data/ho
 ## Privacy (design; retention and blurring are not built)
 Event metadata and blurred snapshots only; no face or number-plate tracking. In v1 no snapshot is stored and no blurring or purge code exists: the shipped events carry `snapshot_ref: null`. The design is a 24-hour retention for unconfirmed or rejected snapshots (demo value, ASSUMPTION A13; real values to be set with the deployer and checked against the DPDP Act, 2023). Operator and hospital channels carry no patient-level clinical detail: alert level, an incident-level crew priority, mechanism flags and ETAs only. Free text exists only in the call location label ("place or landmark only"); operator ids are restricted to `op1` to `op99`.
 
-## Limitations (draft; full list in [`docs/problem.md`](docs/problem.md) section 6)
+## Limitations (full list in [`docs/problem.md`](docs/problem.md) section 6)
 - **No authentication.** The hospital channel token is a typo guard, not access control. Nothing here is "secured".
 - **No escalation.** An unconfirmed alert changes colour after 60 and 120 s but nothing pages anyone.
 - **No 108/112/NHAI integration.** The handoff is a stub marked simulated; real adoption needs agreement from the state 108 operator, NHAI and hospitals.
