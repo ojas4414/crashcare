@@ -158,6 +158,8 @@ def override(c, incident_id, data, actor, at, hospital_ids):
     old_prealert = doc["assignment"].get("prealert_hospital_id")
     doc["assignment"].update({"status": "overridden", "destination_hospital_id": to, "override": entry, "prealert_hospital_id": to})
     row = c.execute("SELECT assignment_id FROM t3_assignments WHERE incident_id=? ORDER BY n DESC", (incident_id,)).fetchone()
+    if row is None:
+        raise Conflict("invalid_transition", {"status": doc["status"], "action": "override"})
     stored = json.loads(c.execute("SELECT doc FROM t3_assignments WHERE assignment_id=?", (row["assignment_id"],)).fetchone()["doc"])
     stored.update({"status": "overridden", "destination_hospital_id": to, "override": entry})
     c.execute("UPDATE t3_assignments SET status='overridden', updated_at=?, doc=? WHERE assignment_id=?", (at, json.dumps(stored), row["assignment_id"]))
@@ -223,7 +225,7 @@ def act(c, incident_id, action, data, actor, at):
     if action == "accept":
         db.add_timeline(c, incident_id, at, "handoff", "system", None, None, doc["version"], {"simulated": True})
     messages.insert(0, ("incident.updated", contracts.operator_view(doc)))
-    if action == "confirm":
+    if action in ("confirm", "depart"):
         proposed = proposal.propose(c, doc)
         if proposed:
             messages.append(("assignment.proposed", proposed))

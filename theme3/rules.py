@@ -34,13 +34,17 @@ def stabilise_first(incident, params):
     return bool(params["stabilise_first"] or incident.get("stabilise_first"))
 
 
+def open_ed(h):
+    return h.get("ed_24x7") == "yes"
+
+
 def pick(hospital, minutes):
     return {"hospital_id": hospital["id"], "tier": hospital["tier"], "eta_min": round(minutes, 1),
             "designated": bool(hospital.get("designated"))}
 
 
 def choose_destination(colour, hospitals, from_scene, params, stabilise=False):
-    ranked = sorted((h for h in hospitals if h["tier"] in SELECTABLE and h.get("ed_24x7", "yes") == "yes" and h["id"] in from_scene), key=lambda h: (from_scene[h["id"]], h["id"]))
+    ranked = sorted((h for h in hospitals if h["tier"] in SELECTABLE and open_ed(h) and h["id"] in from_scene), key=lambda h: (from_scene[h["id"]], h["id"]))
     if not ranked:
         return None
     n = ranked[0]
@@ -49,19 +53,19 @@ def choose_destination(colour, hospitals, from_scene, params, stabilise=False):
 
     def done(h, code, extra=None):
         d = dict(base, recommended=pick(h, from_scene[h["id"]]), reason_code=code, caps=None, margin=None)
-        d["transfer_flag"] = h["tier"] not in ("T1", "T2")
+        d["transfer_flag"] = code in ("cap_exceeded", "no_capable_found", "stabilise_first") and h["tier"] not in ("T1", "T2")
         d.update(extra or {})
         return d
 
     if params["mode"] == "nearest":
         return done(n, "mode_nearest")
+    capable = [h for h in ranked if h["tier"] in ("T1", "T2")]
+    if stabilise:
+        return done(n, "stabilise_first", {"prealert": capable[0]["id"] if capable and capable[0]["id"] != n["id"] else None})
     if colour == "GREEN":
         return done(n, "green_nearest")
     key = "red" if colour == "RED" else "yellow"
     caps, margin = params["caps"][key], params["margin"][key]
-    capable = [h for h in ranked if h["tier"] in ("T1", "T2")]
-    if stabilise:
-        return done(n, "life_threat_override", {"prealert": capable[0]["id"] if capable else None, "caps": caps, "margin": margin})
     if not capable:
         return done(n, "no_capable_found", {"caps": caps, "margin": margin})
     c = capable[0]
@@ -78,28 +82,35 @@ def choose_destination(colour, hospitals, from_scene, params, stabilise=False):
     return done(best, code, {"caps": caps, "margin": margin})
 
 
-def sentence(d, colour, stabilise):
+def sentence(d, colour, stage):
     n, r = d["nearest"], d["recommended"]
     code, caps = d["reason_code"], d["caps"]
     diff = round(r["eta_min"] - n["eta_min"], 1)
+    where = "%s (assumed %s), about %.0f min (free-flow estimate)" % (r["hospital_id"], r["tier"], r["eta_min"])
+    who = "Crew priority %s" % colour if stage == "final" else "Provisional priority %s from the alert level" % colour
     if code == "mode_nearest":
-        return "Nearest-hospital mode: %s (%s) is %.0f min away." % (r["hospital_id"], r["tier"], r["eta_min"])
+        return "Nearest-hospital mode: %s." % where
     if code == "green_nearest":
-        return "Priority GREEN: go to the nearest emergency department %s (%s), %.0f min away." % (r["hospital_id"], r["tier"], r["eta_min"])
-    if code == "life_threat_override":
-        return "Stabilise-first is set: go to the nearest emergency department %s (%s), %.0f min away; transfer flagged." % (r["hospital_id"], r["tier"], r["eta_min"])
+        return "Recommended: %s, the nearest emergency department." % where
+    if code == "stabilise_first":
+        tail = "; transfer flagged, pre-alert %s" % d["prealert"] if r["tier"] not in ("T1", "T2") and d["prealert"] else ""
+        return "Stabilise-first is set. Recommended: %s, the nearest emergency department%s." % (where, tail)
     if code == "no_capable_found":
-        return "No capable hospital (T2 or above) is available: go to the nearest emergency department %s (%s); transfer flagged." % (r["hospital_id"], r["tier"])
+        return "No T2-or-above hospital is in the ETA data. Recommended: %s, the nearest emergency department; transfer flagged." % where
     if code == "cap_exceeded":
-        return ("Nearest capable hospital %s is %.0f min away, %.0f min further than the nearest emergency department %s (%s); "
-                "limits for %s are %d min away and %d min further, so go to %s and flag transfer."
-                % (d["prealert"], d["capable_eta"], d["capable_eta"] - n["eta_min"], n["hospital_id"], n["tier"], colour,
+        return ("%s. The nearest capable hospital %s is about %.0f min away, %.0f min further than the nearest emergency department %s (assumed %s); "
+                "the limits are %d min away and %d min further, so recommended: %s; transfer flagged."
+                % (who, d["prealert"], d["capable_eta"], d["capable_eta"] - n["eta_min"], n["hospital_id"], n["tier"],
                    caps["abs"], caps["extra"], n["hospital_id"]))
     if r["hospital_id"] == n["hospital_id"]:
-        return "Nearest emergency department %s is itself capable (%s), %.0f min away." % (r["hospital_id"], r["tier"], r["eta_min"])
-    tail = "designated hospital preferred within %d min of the nearest capable one" % d["margin"] if code == "designated_preferred" else "transfer avoided"
-    return ("Nearest capable (%s) hospital %s is %.0f min further than the nearest emergency department %s (%s), within the %d min limit for %s; %s."
-            % (r["tier"], r["hospital_id"], diff, n["hospital_id"], n["tier"], caps["extra"], colour, tail))
+        return "Recommended: %s. The nearest emergency department is itself assumed-capable." % where
+    if code == "designated_preferred":
+        return ("%s. Recommended: designated assumed-capable (%s) hospital %s, about %.0f min further than the nearest emergency department %s (assumed %s) "
+                "and no more than %d min beyond the nearest capable one; within the %d min limit."
+                % (who, r["tier"], r["hospital_id"], diff, n["hospital_id"], n["tier"], d["margin"], caps["extra"]))
+    return ("%s. Recommended: assumed-capable (%s) hospital %s, about %.0f min further than the nearest emergency department %s (assumed %s), "
+            "within the %d min limit; no inter-hospital transfer expected."
+            % (who, r["tier"], r["hospital_id"], diff, n["hospital_id"], n["tier"], caps["extra"]))
 
 
 def decide(incident, scene_id, hospitals, eta_matrix, params, cache=None):
@@ -113,10 +124,10 @@ def decide(incident, scene_id, hospitals, eta_matrix, params, cache=None):
     d = choose_destination(colour, hospitals, from_scene, p, stab)
     if d is None:
         return None, p, colour, stage, stab
-    capable = [h for h in hospitals if h["tier"] in ("T1", "T2") and h.get("ed_24x7", "yes") == "yes" and h["id"] in from_scene]
+    capable = [h for h in hospitals if h["tier"] in ("T1", "T2") and open_ed(h) and h["id"] in from_scene]
     if capable:
         d["capable_eta"] = min(from_scene[h["id"]] for h in capable)
-    d["reason"] = sentence(d, colour, stab)
+    d["reason"] = sentence(d, colour, stage)
     if cache is not None:
         cache[key] = d
     return d, p, colour, stage, stab
@@ -157,10 +168,10 @@ def outcome(hospital_id, scene_id, depart, hospitals, eta_matrix, params):
     minutes = eta_matrix["minutes"]
     m3 = depart + minutes[scene_id][hospital_id]
     if by_id[hospital_id]["tier"] in ("T1", "T2"):
-        return {"hospital_id": hospital_id, "m2_min": round(m3, 1), "m3_min": round(m3, 1)}
-    onward = [minutes[hospital_id][h["id"]] for h in hospitals if h["tier"] in ("T1", "T2") and h.get("ed_24x7", "yes") == "yes" and h["id"] in minutes[hospital_id]]
+        return {"hospital_id": hospital_id, "capable": True, "m2_min": round(m3, 1), "m3_min": round(m3, 1)}
+    onward = [minutes[hospital_id][h["id"]] for h in hospitals if h["tier"] in ("T1", "T2") and open_ed(h) and h["id"] in minutes[hospital_id]]
     m2 = m3 + params["refer_delay_min"] + params["redispatch_min"] + min(onward) if onward else None
-    return {"hospital_id": hospital_id, "m2_min": None if m2 is None else round(m2, 1), "m3_min": round(m3, 1)}
+    return {"hospital_id": hospital_id, "capable": False, "m2_min": None if m2 is None else round(m2, 1), "m3_min": round(m3, 1)}
 
 
 def compare_destinations(incident, scene_point_id, hospitals, eta_matrix, params=None, cache=None):

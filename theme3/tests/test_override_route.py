@@ -63,3 +63,27 @@ def test_route_uses_cached_geometry_and_falls_back_to_straight_line():
         assert eta.route(n("P040"), n("H362"))["source"] == "straightline"
     finally:
         eta.set_fault("matrix_off", False)
+
+
+def test_free_text_actor_is_never_stored(client):
+    iid = dispatched(client)
+    other = next(h["id"] for h in seed.hospitals())
+    r = do(client, iid, "assignment/override", to_hospital_id=other, reason="OTHER", actor="unconscious male, bleeding")
+    entry = r.json()["incident"]["override_log"][-1]
+    assert entry["by"] == "operator"
+    r = do(client, iid, "assignment/override", to_hospital_id="H428", reason="LOCAL_PROTOCOL", actor="op3")
+    assert r.json()["incident"]["override_log"][-1]["by"] == "operator:op3"
+
+
+def test_depart_with_crew_priority_publishes_a_final_proposal(client):
+    iid = dispatched(client)
+    with client.websocket_connect("/ws/t3") as ops:
+        ops.receive_json()
+        ops.receive_json()
+        do(client, iid, "advance", action="scene")
+        ops.receive_json()
+        do(client, iid, "advance", action="depart", crew_priority="RED", stabilise_first=True)
+        assert ops.receive_json()["type"] == "incident.updated"
+        proposed = ops.receive_json()
+    assert proposed["type"] == "assignment.proposed"
+    assert proposed["payload"]["stage"] == "final" and proposed["payload"]["reason_code"] == "stabilise_first"

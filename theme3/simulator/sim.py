@@ -64,7 +64,7 @@ def one(w, p, d, arm, regime, cache):
     out = res["direct"]
     return {"arm": arm, "night": night, "m1": m1, "scene": m1 + eta_amb, "m2": out["m2_min"], "m3": out["m3_min"],
             "moved": res["direct"]["hospital_id"] != res["nearest"]["hospital_id"], "gain": res["gain_m2_min"],
-            "cost": res["cost_m3_min"], "nearest_capable": res["nearest"]["m2_min"] == res["nearest"]["m3_min"]}
+            "cost": res["cost_m3_min"], "nearest_capable": res["nearest"]["capable"]}
 
 
 def run(w, p, regime, hospitals=None):

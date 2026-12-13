@@ -6,7 +6,7 @@ from theme3 import eta, rules, seed
 
 
 def hosp(hid, tier, designated=False):
-    return {"id": hid, "tier": tier, "designated": designated}
+    return {"id": hid, "tier": tier, "designated": designated, "ed_24x7": "yes"}
 
 
 def matrix(rows):
@@ -31,7 +31,7 @@ def test_capable_within_caps_goes_direct():
     a = rules.assign(incident(), [], HOSPITALS, scene(10, 25))
     assert a["recommended"]["hospital_id"] == "C" and a["reason_code"] == "capable_within_caps"
     assert a["eta_diff_min"] == 15 and a["transfer_flag"] is False and a["stage"] == "provisional"
-    assert "15 min further" in a["reason"] and "transfer avoided" in a["reason"]
+    assert "15 min further" in a["reason"] and "no inter-hospital transfer expected" in a["reason"]
 
 
 def test_cap_exceeded_goes_nearest_flags_transfer_and_prealerts_capable():
@@ -62,8 +62,23 @@ def test_crew_priority_makes_the_stage_final_and_overrides_alert_level():
 
 def test_stabilise_first_goes_nearest_whatever_the_level():
     a = rules.assign(incident("P1", stabilise_first=True), [], HOSPITALS, scene(10, 15))
-    assert a["reason_code"] == "life_threat_override" and a["recommended"]["hospital_id"] == "N"
-    assert a["prealert_hospital_id"] == "C" and a["transfer_flag"] is True
+    assert a["reason_code"] == "stabilise_first" and a["recommended"]["hospital_id"] == "N"
+    assert a["prealert_hospital_id"] == "C" and a["transfer_flag"] is True and "transfer flagged" in a["reason"]
+    capable_near = rules.assign(incident("P1", stabilise_first=True), [], [hosp("N", "T2"), hosp("C", "T2")], matrix({"S": {"N": 8, "C": 20}}))
+    assert capable_near["transfer_flag"] is False and "transfer flagged" not in capable_near["reason"]
+    green = rules.assign(incident("P3", stabilise_first=True), [], HOSPITALS, scene(10, 15))
+    assert green["reason_code"] == "stabilise_first" and green["prealert_hospital_id"] == "C" and green["transfer_flag"] is True
+
+
+def test_transfer_flag_only_when_a_transfer_is_expected():
+    assert rules.assign(incident("P3"), [], HOSPITALS, scene(10, 15))["transfer_flag"] is False
+    assert rules.assign(incident(), [], HOSPITALS, scene(10, 15), {"mode": "nearest"})["transfer_flag"] is False
+    assert rules.assign(incident(), [], HOSPITALS, scene(10, 35))["transfer_flag"] is True
+
+
+def test_missing_ed_field_is_not_an_open_ed():
+    a = rules.assign(incident(), [], [{"id": "U", "tier": "T3"}, hosp("N", "T3"), hosp("C", "T2")], matrix({"S": {"U": 1, "N": 10, "C": 15}}))
+    assert a["nearest"]["hospital_id"] == "N"
 
 
 def test_nearest_mode_is_the_baseline():
@@ -82,7 +97,7 @@ def test_designation_is_a_tie_break_inside_the_margin_and_never_crosses_a_tier()
 
 def test_nearest_is_itself_capable():
     a = rules.assign(incident(), [], [hosp("N", "T2"), hosp("C", "T2")], matrix({"S": {"N": 8, "C": 20}}))
-    assert a["recommended"]["hospital_id"] == "N" and a["eta_diff_min"] == 0 and "itself capable" in a["reason"]
+    assert a["recommended"]["hospital_id"] == "N" and a["eta_diff_min"] == 0 and "itself assumed-capable" in a["reason"]
 
 
 def test_no_capable_hospital():
@@ -116,8 +131,8 @@ def test_compare_destinations_matches_the_arithmetic():
     m = scene(10, 25)
     r = rules.compare_destinations(incident(), "S", HOSPITALS, m, {"dispatch_min": 8, "ambulance_eta_min": 5})
     depart = 8 + 5 + 12
-    assert r["nearest"] == {"hospital_id": "N", "m2_min": depart + 10 + 90 + 25, "m3_min": depart + 10}
-    assert r["direct"] == {"hospital_id": "C", "m2_min": depart + 25, "m3_min": depart + 25}
+    assert r["nearest"] == {"hospital_id": "N", "capable": False, "m2_min": depart + 10 + 90 + 25, "m3_min": depart + 10}
+    assert r["direct"] == {"hospital_id": "C", "capable": True, "m2_min": depart + 25, "m3_min": depart + 25}
     assert r["gain_m2_min"] == 100 and r["cost_m3_min"] == 15 and r["reason_code"] == "capable_within_caps"
 
 

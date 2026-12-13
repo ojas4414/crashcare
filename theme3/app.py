@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sqlite3
 
 from fastapi import FastAPI
@@ -46,8 +47,8 @@ def create_app():
         return json.loads(raw) if raw.strip() else {}
 
     def actor_of(data):
-        a = data.get("actor", "operator")
-        return "operator:" + a[:40] if isinstance(a, str) and a else "operator"
+        a = data.get("actor")
+        return "operator:" + a if isinstance(a, str) and re.fullmatch(r"op\d{1,2}", a) else "operator"
 
     async def post_event(request):
         ev = contracts.validate_event(await body(request))
