@@ -42,7 +42,7 @@ def post(url, event, speed):
         url + "/t3/events", json.dumps(event).encode(),
         {"Content-Type": "application/json", "X-Replay-Speed": str(speed)},
     )
-    for wait in (1, 2, 4, 10, None):
+    for wait in (1, 2, 4, 8, 10, 10, 10, 10, 10, 10, None):
         try:
             with urllib.request.urlopen(req, timeout=5) as r:
                 return json.load(r)

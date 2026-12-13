@@ -64,3 +64,12 @@ def test_fault_endpoint_exists_only_in_demo_mode(client, monkeypatch):
     monkeypatch.delenv("CRASHCARE_DEMO")
     with TestClient(create_app()) as plain:
         assert plain.post("/t3/demo/fault", json={"matrix_off": True}).status_code in (404, 405)
+
+
+def test_health_has_five_fields_and_shows_the_estimate_state(client):
+    h = client.get("/t3/health").json()
+    assert set(h) == {"status", "db_ok", "eta_source", "tiers_assumed", "last_event_at"}
+    assert h["status"] == "ok" and h["eta_source"] == "precomputed" and h["tiers_assumed"] is True
+    client.post("/t3/demo/fault", json={"matrix_off": True})
+    assert client.get("/t3/health").json()["eta_source"] == "straightline"
+    client.post("/t3/demo/fault", json={"matrix_off": False})

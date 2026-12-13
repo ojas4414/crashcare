@@ -11,7 +11,7 @@ from starlette.staticfiles import StaticFiles
 from theme3 import contracts, db, eta, incidents, proposal, replay, seed
 from theme3.hub import Hubs, hospital_token
 
-PORT = 8100
+PORT = int(os.environ.get("PORT", "8100"))
 HERE = os.path.dirname(os.path.abspath(__file__))
 BANNER = "DEMO ONLY: hospital tiers are ASSUMED, not verified, and are not a rating of any hospital. Not for real dispatch."
 
