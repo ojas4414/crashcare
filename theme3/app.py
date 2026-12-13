@@ -5,7 +5,7 @@ import sqlite3
 from fastapi import FastAPI
 from starlette.responses import JSONResponse
 
-from theme3 import contracts, db, incidents
+from theme3 import contracts, db, eta, incidents
 from theme3.hub import Hubs, hospital_token
 
 PORT = 8100
@@ -25,6 +25,21 @@ def create_app():
     def publish(messages):
         for type, payload in messages:
             hubs.operator.publish(type, payload)
+
+    def prealert(doc):
+        a = doc.get("assignment") or {}
+        target = a.get("prealert_hospital_id")
+        if not target:
+            return
+        at = contracts.now()
+        rec = a["recommended"]
+        hubs.hospital(target).publish("prealert.stage1", {
+            "incident_id": doc["incident_id"], "level": doc["level"], "crew_priority": doc["crew_priority"],
+            "mechanism": doc["mechanism"], "transfer_flag": a["transfer_flag"],
+            "eta_from_scene_min": rec["eta_min"] if rec["hospital_id"] == target else None, "simulated": True})
+        hubs.operator.publish("prealert.status", {"incident_id": doc["incident_id"], "hospital_id": target, "stage": 1, "sent_at": at})
+        with db.conn(write=True) as c:
+            db.add_timeline(c, doc["incident_id"], at, "prealert", "system", None, None, doc["version"], {"hospital_id": target, "stage": 1})
 
     async def body(request):
         raw = await request.body()
@@ -67,6 +82,8 @@ def create_app():
         with db.conn(write=True) as c:
             doc, applied, messages = incidents.act(c, incident_id, action, data, actor_of(data), contracts.now())
         publish(messages)
+        if applied and action == "accept":
+            prealert(doc)
         return JSONResponse({"incident": contracts.operator_view(doc), "applied": applied, "already_applied": not applied})
 
     async def get_incidents(request):
@@ -97,8 +114,19 @@ def create_app():
             ok = True
         except sqlite3.Error:
             last, ok = None, False
-        return JSONResponse({"status": "ok" if ok else "degraded", "db_ok": ok, "eta_source": "none",
-                             "tiers_assumed": False, "last_event_at": last})
+        return JSONResponse({"status": "ok" if ok else "degraded", "db_ok": ok, "eta_source": eta_status(),
+                             "tiers_assumed": True, "last_event_at": last})
+
+    def eta_status():
+        return "straightline" if eta.FAULTS["matrix_off"] or not eta.load() else "precomputed"
+
+    async def post_fault(request):
+        data = await body(request)
+        for name, on in data.items():
+            eta.set_fault(name, on)
+        status = {"eta_source": eta_status()}
+        hubs.operator.publish("system.status", status)
+        return JSONResponse(dict(status, faults=eta.FAULTS))
 
     async def post_reset(request):
         data = await body(request)
@@ -108,7 +136,7 @@ def create_app():
         return JSONResponse({"reset": True, "ambulances": len(ambulances)})
 
     async def ws_operator(ws):
-        await hubs.operator.serve(ws, snapshot, {"eta_source": "none", "tiers_assumed": False})
+        await hubs.operator.serve(ws, snapshot, {"eta_source": eta_status(), "tiers_assumed": True})
 
     async def ws_hospital(ws):
         hospital_id = ws.path_params["hospital_id"]
@@ -148,6 +176,7 @@ def create_app():
     app.router.add_websocket_route("/ws/t3/hospital/{hospital_id}", ws_hospital)
     if os.environ.get("CRASHCARE_DEMO") == "1":
         app.router.add_route("/t3/demo/reset", post_reset, methods=["POST"])
+        app.router.add_route("/t3/demo/fault", post_fault, methods=["POST"])
     return app
 
 

@@ -1,0 +1,7 @@
+ambulance_id,base_id,name,point_id,kind,source
+A01,B1,Unit 1,P012,108,synthetic ASSUMPTION
+A02,B2,Unit 2,P037,108,synthetic ASSUMPTION
+A03,B3,Unit 3,P062,NHAI,synthetic ASSUMPTION
+A04,B4,Unit 4,P087,108,synthetic ASSUMPTION
+A05,B5,Unit 5,P112,NHAI,synthetic ASSUMPTION
+A06,B6,Unit 6,P137,108,synthetic ASSUMPTION
