@@ -140,7 +140,7 @@
 
 ## 2026-12-12: Nakrekal hospital, Korlapahad wording, Sanjeevani wording, data fallback
 - **Decision:**
-  1. The Nakrekal 100-bed hospital with a trauma centre (inauguration scheduled 5 Sep 2026; only pre-inauguration news seen) gets tier "unverified" in `data/hospitals_nh65.csv`. The headline figure "on N of M km the nearest ED is not capable" is computed twice, with Nakrekal unverified (counts as not capable) and as capable, and both are reported in problem.md.
+  1. The Nakrekal new 100-bed hospital (unverified; the news reports call it a hospital with a trauma centre, kept only in the data source and notes columns; inauguration scheduled 5 Sep 2026; only pre-inauguration news seen) gets tier "unverified" in `data/hospitals_nh65.csv`. The headline figure "on N of M km the nearest ED is not capable" is computed twice, with Nakrekal unverified (counts as not capable) and as capable, and both are reported in problem.md.
   2. No claim that the Korlapahad centre left an unfilled gap unless a source shows it is still unfilled. E33 stays only as "planned, stalled in 2026 dispute".
   3. Feasibility wording: "CrashCare is designed so it could plug into a Sanjeevani-style corridor." We have not seen how Sanjeevani selects hospitals, and nobody there has endorsed this.
   4. If the PM-JAY empanelled list can't be downloaded within 20 minutes, use OpenStreetMap hospitals and check each one's emergency department from its website; unconfirmed tiers are "unverified". Never guess a tier.
@@ -265,3 +265,4 @@
 - **Owner:** Ojas (approved 2026-12-13).
 
 - **Day 6 disclosure outcome (2026-12-13):** a line comparison found no code copied from ClearPath (one shared standard idiom, `c.row_factory = sqlite3.Row`). The wording "reuses ClearPath's dashboard and WebSocket code" in CLAUDE.md, the architecture and earlier decisions is superseded: the README reuse table and the idea document now say the ideas were reused and the code rewritten. Open: the data name of H424 contains "trauma centre (new)" and appears beside "assumed T3" in the UI; review against the no-claims rule.
+- **2026-12-13 (Ojas):** H424's display name is "Nakrekal new 100-bed hospital (unverified)" in data, UI and docs; the news claim stays only in the source and notes columns. S1/S2 and ambulance cycle time are not added to the simulator report and are listed under its limitations.

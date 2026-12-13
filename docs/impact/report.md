@@ -322,7 +322,7 @@ In the all-capable scenario every move is the designated-hospital tie-break: it 
 
 The M1 saving from detection is approximately c x r x (R - L - F), where c is camera coverage, r recall, R the baseline reporting delay, L the pipeline latency and F the operator confirmation time. Detection helps only when R > L + F. With the assumed L = 0.5 min and F = 1.5 min (the middle of the assumed 1-2 min), R must exceed about 2.0 min before any camera alert is earlier than the phone call. c, r, L, F and R are all ASSUMPTIONS because detection is not evaluated; on a stretch that already has ATMS-style alerts R is already short and the saving is close to zero. This is an algebraic statement, not a simulated result.
 
-## 7. What this does not show
+## 7. Limitations: what this does not show
 
 - Outcomes. Minutes are not deaths. We do not claim any mortality or survival effect.
 - Any claim about a named hospital.
@@ -332,4 +332,4 @@ The M1 saving from detection is approximately c x r x (R - L - F), where c is ca
 - The PM-RAHAT cashless benefit of a designated hospital; only the time cost of the tie-break appears.
 - Seed-to-seed spread: no confidence interval is reported.
 - Traffic, night speeds, westbound crashes, or an ambulance slower than free-flow.
-- Not in this report: S1 and S2 per arm, and ambulance cycle time per arm.
+- Not added (Ojas, 2026-12-13): S1 and S2 per arm, and ambulance cycle time per arm.
