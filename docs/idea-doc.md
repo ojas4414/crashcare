@@ -33,7 +33,7 @@ CrashCare is decision support for the existing control room. It does not replace
 Alert in --> Human confirms --> Capable-hospital match --> Route + pre-alert --> Shared timeline
 ```
 
-1. **Alert in:** a 108/112/1033 call entered by the operator, an NHAI ATMS-style alert, or our camera event where no coverage exists. Detection runs offline on recorded clips and the demo replays its events.
+1. **Alert in:** a 108/112/1033 call entered by the operator, an NHAI ATMS-style alert, or our camera event where no coverage exists. Detection is an offline prototype and is not evaluated; the demo replays its events.
 2. **Human confirms** or rejects, and sets a level (P1, P2, P3 or UNKNOWN, handled as P2).
 3. **Match:** the nearest emergency department is shown beside the nearest capable hospital, with the extra minutes, the reason and the PM-RAHAT flag. Extra-minute limits (30 or 20 minutes, ASSUMPTION from our clinical adviser) and a 60-minute total-journey cap (ASSUMPTION) limit detours; the crew can override or stabilise first.
 4. **Route and pre-alert:** OSRM routes; the hospital gets operational fields only (ETA, level, mechanism flags, possible-transfer flag).

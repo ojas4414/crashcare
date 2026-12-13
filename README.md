@@ -19,7 +19,7 @@ Novelty: NHAI says take victims to the nearest hospital; PM-RAHAT/112 points to 
 _TODO: one screenshot of the dispatcher decision screen._
 
 ## 3. How it works
-_TODO: architecture diagram and data flow (from `docs/architecture.md`)._ CrashCare is a separate lightweight service in `theme3/`; detection runs offline on recorded clips and its outputs ship as JSON.
+_TODO: architecture diagram and data flow (from `docs/architecture.md`)._ CrashCare is a separate lightweight service in `theme3/`; detection is an offline prototype that is not evaluated (recall and false-alarm rate not measured); the demo replays its events as JSON.
 
 ## 4. Setup and run
 _TODO: commands for a clean clone (no torch/xgboost needed to run the demo)._

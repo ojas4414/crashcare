@@ -385,4 +385,4 @@ No server clock. The dashboard's auto-advance button calls `POST /t3/incidents/{
 
 ### A-9 Not resolved here
 - `docs/problem.md` 2.1 `T_dispatch` row and A7, and the phone alert-level parameter in 2.4: the domain lead edits them (review 3.1).
-- `video-platform` origin, licence and commit; no confirmed `own` or `synthetic` clip exists yet (`docs/eval-clips.md` is empty). If none by end of Day 3, detection in the demo is replayed JSON only and S3 is not claimed.
+- `video-platform` origin, licence and commit are recorded in `docs/eval-clips.md`. Decision 2026-12-13: detection in the demo is replayed JSON only; S3 and any recall claim are removed.

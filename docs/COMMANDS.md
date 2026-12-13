@@ -130,7 +130,7 @@ Use the backend-distributed-systems subagent. Read CLAUDE.md, docs/decisions.md,
 ```
 Use the ml-cv-engineer subagent. Read CLAUDE.md, docs/problem.md section 2.3 (camera can only set P2 or UNKNOWN), docs/eval-clips.md and docs/architecture.md. Clone ../video-platform and record its origin, licence and commit in docs/eval-clips.md. Propose the smallest offline detector: pretrained detector + simple tracker + 2 event rules, run on recorded clips, emitting CrashEvent JSON for the replay. Clips: only own or synthetic clips may be shown in the demo and video; list every clip with source and licence in docs/eval-clips.md and run theme3/scripts/check_clips.py. Plan first.
 ```
-**Decision at the end of Day 3:** if there is no own, synthetic or confirmed clip, detection is replayed JSON only, the README says "detection not evaluated; recall and false-alarm rate not measured", and the S3 claim is removed everywhere.
+**Decision at the end of Day 3 (Ojas, 2026-12-13):** detection is replayed JSON only, an offline prototype that is not evaluated (plumbing tested on synthetic clips, detector found 0 vehicles, recall and false-alarm rate not measured). The S3 claim is removed everywhere. No more detection time; optional on Day 8 at most: one own real-traffic clip (vehicle detection only).
 
 Commit: "Day 3: idea document, core service skeleton".
 

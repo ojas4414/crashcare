@@ -64,7 +64,7 @@ All three are reported for all hours, with night (18:00–06:00) and day as sepa
 Secondary indicators, reported alongside M1–M3 and never instead of them:
 - **S1:** share of serious casualties whose **first** hospital is capable. This tells us whether referrals were avoided.
 - **S2:** share of serious casualties with M2 ≤ 60 min. The 60-minute threshold comes from the legal definition of "golden hour" in Motor Vehicles Act s.2(12A) [E13]. We use it as a reporting threshold, not as a medical cutoff (clinician Q4).
-- **S3:** false camera alerts per camera-hour, measured on several hours of normal-traffic footage including night and vehicles parked on the shoulder, plus operator minutes spent rejecting them. This is the cost side, and it is always reported together with detection recall, never alone. **Conditional (Day 3 clip decision):** S3 and any recall claim exist only if there is an own, synthetic or confirmed clip by the end of Day 3; otherwise detection is replayed JSON only, S3 and the recall claim are removed, and the README says "detection not evaluated".
+- **S3:** false camera alerts per camera-hour, measured on several hours of normal-traffic footage including night and vehicles parked on the shoulder, plus operator minutes spent rejecting them. This is the cost side, and it is always reported together with detection recall, never alone. **REMOVED (decision 2026-12-13):** S3 is not measured and no detection recall or false-alarm claim is made; detection is replayed JSON only ("detection not evaluated"). Operator confirmation time F stays an ASSUMPTION swept in the simulator.
 
 ### 2.3 Definition of "capable hospital", severity levels and destination rule (clinician-approved 2026-12-11; Q1, Q2, Q3, Q8)
 
@@ -164,7 +164,7 @@ In the seed data, every hospital attribute is labelled with its source, or marke
 |---|---|---|---|
 | Reporting delay `T_report − T0` | Sampled from a distribution; night median longer than day. Sweep night median over {5, 10, 20, 30} min. | If the crash is in camera coverage and detected: pipeline latency + 0. If missed or out of coverage: same as baseline. | A1 (baseline), MEASURED (pipeline latency) |
 | Camera coverage `c` of the stretch | n/a | Sweep {0.25, 0.5, 1.0} | A2 |
-| Detection recall `r` (day and night separately) | n/a | From ML evaluation on held-out clips, swept down to 0.5 × measured | MEASURED on N public clips (source list in `eval/`); **not representative of NH CCTV at night**. Always paired with false alarms per camera-hour (S3). **Conditional on the Day 3 clip decision:** if there is no own, synthetic or confirmed clip by the end of Day 3, detection is replayed JSON only, recall is not claimed ("detection not evaluated") and `r` is a swept ASSUMPTION only |
+| Detection recall `r` (day and night separately) | n/a | From ML evaluation on held-out clips, swept down to 0.5 × measured | Not measured (decision 2026-12-13): detection is replayed JSON only, recall is not claimed ("detection not evaluated") and `r` is a swept ASSUMPTION only |
 | Alert level assigned to phone-reported crashes (P1/P2/P3) | Sweep {P1, P2, P3}; default P2 | Same | A19 |
 | Operator confirmation `T_confirm − T_report` | 0 (the caller is already a human) | 1–2 min | A3 |
 | Call handling to dispatch | 2–5 min | Same as baseline (we do not credit the system with faster call handling) | A4 |
@@ -192,7 +192,7 @@ The head-injury fraction {0.2, 0.4} (Q11) is not swept in v1 because the T1 pref
 - the overlay file hash, the break-even **D** and **p** (2.6), and a statement of who chose the tiers (the project team, as assumptions)
 - the alert level assigned to phone-reported crashes (A19) swept over {P1, P2, P3}
 - M1 shown live in the demo is labelled "demo timing, replayed". It is not simulator output and never goes on a slide next to simulator output.
-- S1, S2, S3 per arm
+- S1, S2 per arm
 - how much of the full-system M2 saving comes from detection and how much from matching (from the ablation arms), with the decomposition and break-even in 2.6
 - sensitivity charts for A1, A2, A6, A11, A14 and A15, showing when the system stops helping: low coverage, low recall, a short baseline reporting delay, or a short stabilise-and-refer delay
 - ambulance cycle time per arm, so that the cost of over-triage is visible (clinician Q3)
@@ -267,7 +267,7 @@ Label it DERIVED (sourced hospital fields + OSRM free-flow ETAs). Give it twice:
 - **matching gain in M2 ≈ p × (D + T_NC − B)**, where p is the share of serious casualties for whom nearest ≠ capable and C is within the caps. p comes from the DERIVED fact above; D is an assumption.
 - **matching cost in M3 = p × B**: those patients reach their first hospital B minutes later. Over-triaged patients (sent to C when N would have sufficed) pay B with no M2 gain.
 - **detection gain in M1 ≈ c × r × (R − L − F)**, where c is camera coverage (A2), r recall, R the baseline reporting delay (A1), L pipeline latency (MEASURED offline) and F operator confirmation time (A3). Break-even: detection helps only when R > L + F. On a stretch where ATMS or Sanjeevani alerts already exist, R is already short and the gain is close to zero.
-- **Break-even report:** the value of D below which the mean M2 gain from matching no longer exceeds the mean M3 cost, and the value of R below which detection gains less than the operator time it costs (S3). Both are SIMULATED and shown on the sensitivity charts.
+- **Break-even report:** the value of D below which the mean M2 gain from matching no longer exceeds the mean M3 cost, and the value of R below which detection gains less than the operator confirmation time F it costs (ASSUMPTION). Both are SIMULATED and shown on the sensitivity charts.
 
 ---
 
@@ -281,7 +281,7 @@ Label it DERIVED (sourced hospital fields + OSRM free-flow ETAs). Give it twice:
 5. **Hand off and record.** A structured alert goes to the existing dispatcher (stub in v1); every step is timestamped on one incident timeline, which produces M1–M3.
 
 ### In scope
-1. **Detection v0 on recorded clips, run offline** (Ojas, 2026-12-11). One camera type (fixed CCTV or dashcam, whichever has usable public clips; ML engineer decides), with **two event rules** at most, defined by the ML engineer. Both map to one alert type, "possible serious crash" (P2 or UNKNOWN). Detection outputs ship as JSON and are replayed into the alert pipeline as a live stream, so the demo needs no torch or GPU. Each event carries a timestamp, camera_id, location, confidence and a blurred snapshot reference. Night clips are evaluated separately. Recall and false alarms per camera-hour are always reported together (S3). **The demo dashboard plays only own or synthetic clips**, and "confirmed" means the licence allows redistribution; `theme3/scripts/check_clips.py` fails on unregistered or unverified media in the ZIP. **Detection claims depend on the Day 3 clip decision:** if there is no own, synthetic or confirmed clip by the end of Day 3, detection is replayed JSON only, S3 and any recall claim are removed, and the README says "detection not evaluated".
+1. **Detection v0, an offline prototype** (Ojas, 2026-12-11). One camera type (fixed CCTV or dashcam, whichever has usable public clips; ML engineer decides), with **two event rules** at most, defined by the ML engineer. Both map to one alert type, "possible serious crash" (P2 or UNKNOWN). Detection outputs ship as JSON and are replayed into the alert pipeline as a live stream, so the demo needs no torch or GPU. Each event carries a timestamp, camera_id, location, confidence and a blurred snapshot reference. **The demo dashboard plays only own or synthetic clips**, and "confirmed" means the licence allows redistribution; `theme3/scripts/check_clips.py` fails on unregistered or unverified media in the ZIP. **Clip decision (Ojas, 2026-12-13):** detection is replayed JSON only. Detection is an offline prototype and is not evaluated: the plumbing was tested on two synthetic clips, the detector found 0 vehicles on them, and recall and false-alarm rate were not measured. Events built from ground-truth boxes carry `synthetic: true`. S3 and any recall claim are removed. Optional on Day 8 at most: one own real-traffic clip, vehicle detection only.
 2. **Event to alert** in a **separate lightweight CrashCare service in `theme3/`** (architecture option 3, Ojas, 2026-12-11) that reuses ClearPath's dashboard and WebSocket code, with disclosure. A **human confirms or rejects** every camera alert; nothing is dispatched automatically.
 3. **Manual incident entry** by the control-room operator. This stands for a 108/112/1033 call, and it is the baseline reporting path.
 4. **Seed data for one Telangana NH stretch:** hospitals (capability tier, designated flag, 24x7) and ambulance bases. Every field is sourced or labelled ASSUMPTION/synthetic.
@@ -333,7 +333,7 @@ Label it DERIVED (sourced hospital fields + OSRM free-flow ETAs). Give it twice:
 
 | Feature | Post-crash cell | Mechanism | Shows up in |
 |---|---|---|---|
-| Camera detection + confirm | Environment (physical) | Shortens `T_report − T0` when nobody calls, only where ATMS-style coverage is absent | M1, ablation arm 2; cost in S3 |
+| Camera detection + confirm | Environment (physical) | Shortens `T_report − T0` when nobody calls, only where ATMS-style coverage is absent | M1, ablation arm 2; operator cost not measured |
 | Capable-hospital matching | Environment (social: health system) | Removes the referral leg; costs B minutes to first hospital | M2, S1, ablation arm 3; harm in M3 |
 | Routing / ETA | Environment (physical) | Accurate ETAs make the matching decision correct | Enabler only, no claimed effect |
 | Dashboard + timeline | Environment (social: multi-agency) | One shared picture; produces the timestamps for M1–M3. Measurement instrument, not a novelty claim (NHAI IMS exists) | Enabler only, no claimed effect |
@@ -390,7 +390,7 @@ Label it DERIVED (sourced hospital fields + OSRM free-flow ETAs). Give it twice:
 |---|---|---|
 | A1 | On non-urban NH stretches the first report can come many minutes after the crash, and later at night than by day (fewer passers-by, incapacitated victims, bystander hesitancy). | Not measured in India. Sweep the median; show the break-even point (2.6). Night is a reporting slice, not the problem boundary (Ojas, 2026-12-11). |
 | A2 | Camera coverage fraction of the stretch; real ATMS coverage is unknown. | Sweep {0.25, 0.5, 1.0}. |
-| A3 | Operator confirmation of a camera alert takes 1–2 min, **and a trained operator is watching 24x7**. | Measure confirmation time in the demo if possible. 24x7 staffing is a real cost: it must come from existing 108/ATMS control-room staff or an added seat (section 8.4), and operator minutes on alerts are reported in S3. |
+| A3 | Operator confirmation of a camera alert takes 1–2 min, **and a trained operator is watching 24x7**. | Measure confirmation time in the demo if possible. 24x7 staffing is a real cost: it must come from existing 108/ATMS control-room staff or an added seat (section 8.4), and operator minutes on alerts are not measured in v1. |
 | A4 | Call-handling-to-dispatch is 2–5 min in both arms. | Conservative: the system gets no credit here. |
 | A5 | Fraction of crashes with a serious casualty `s`. | Clinician Q11: sweep {0.4, 0.66}; 0.66 is an upper anchor from MoRTH [E24]. |
 | A6 | Ambulance busy probability. | Sweep. |
@@ -573,7 +573,7 @@ Owner: road-safety-domain-lead; trauma-ems-clinician reviews the hospital side. 
   - observed inter-facility transfer rate for serious casualties
   - M1, M2 and M3 from real timestamps, where the records allow
   - agreement between the recommended and actual destination, and the override rate with reasons
-  - false camera alerts per camera-hour and recall on confirmed incidents in coverage (S3)
+  - (removed 2026-12-13: false camera alerts per camera-hour and recall are not measured)
   - operator minutes per shift spent on alerts
   - registry freshness: share of fields verified within the refresh cycle
 - **Phase 2, live advisory (only after a "go").** Dispatchers see the panel. Compare with the shadow period and with a comparison stretch without the panel.
@@ -593,7 +593,7 @@ Owner: road-safety-domain-lead; trauma-ems-clinician reviews the hospital side. 
 | Hosting: one VM or state data-centre slot per state for the app, database and OSRM extract | To be quoted | Sizing ASSUMPTION |
 | Hospital capability audit (Phase 0) and refresh | Staff-days per hospital × hospitals in catchment; about 0.5–1 staff-day per hospital per round is a placeholder | ASSUMPTION; sponsor to replace |
 | Integration with the 108 operator's dispatch software | To be quoted, per state and vendor | To be quoted |
-| Operator time | Reuse existing 108/ATMS control-room staff; an added 24x7 seat only if S3 workload needs it | To be quoted; workload MEASURED in pilot |
+| Operator time | Reuse existing 108/ATMS control-room staff; an added 24x7 seat if the pilot workload needs it | To be quoted; workload to be MEASURED in a pilot |
 | Cameras | Existing ATMS, state CCTV and toll-plaza cameras: no new hardware. New cameras outside coverage: hardware, power, connectivity and maintenance | Reuse: no hardware cost. New: to be quoted |
 | Training of dispatchers and crews on P1/P2/P3/UNKNOWN and the re-triage step | Staff-hours, ideally inside existing training (Sanjeevani runs trauma life-support training in seven corridor districts [E30]) | ASSUMPTION |
 | Context, not a CrashCare cost | Upgrading one CHC to a trauma stabilisation centre: equipment worth Rs 11–12 lakh [E30]. Treatment at designated hospitals: up to Rs 1.5 lakh per victim under PM-RAHAT [E12] | Sourced |
