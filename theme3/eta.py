@@ -2,7 +2,9 @@ import json
 import math
 import os
 
-PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "eta_matrix.json")
+HERE = os.path.dirname(os.path.abspath(__file__))
+PATH = os.path.join(HERE, "data", "eta_matrix.json")
+ROUTES = os.path.join(HERE, "data", "routes_demo.json")
 DETOUR = 1.3
 KMH = 60.0
 SPEED_FACTOR = 1.0
@@ -55,3 +57,13 @@ def eta_matrix(sources, targets, speed_factor=None):
     meta = dict(doc["meta"], nodes=None) if doc else {"note": "precomputed matrix unavailable"}
     meta.pop("nodes", None)
     return {"minutes": out, "source": weakest, "meta": meta}
+
+
+def route(a, b, path=ROUTES):
+    doc = load(path)
+    cached = doc["routes"].get("%s|%s" % (a["id"], b["id"])) if doc and not FAULTS["matrix_off"] else None
+    minutes = eta_matrix([a], [b])["minutes"][a["id"]][b["id"]]
+    if cached:
+        return {"minutes": round(minutes, 1), "distance_km": cached["distance_km"], "geometry": cached["geometry"], "source": "cached"}
+    km = haversine_km((a["lat"], a["lon"]), (b["lat"], b["lon"])) * DETOUR
+    return {"minutes": round(minutes, 1), "distance_km": round(km, 1), "geometry": [[a["lat"], a["lon"]], [b["lat"], b["lon"]]], "source": "straightline"}

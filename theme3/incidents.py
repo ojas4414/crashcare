@@ -125,6 +125,49 @@ def claim_ambulance(c, ambulance_id, incident_id, at):
     raise Conflict("ambulance_taken")
 
 
+OVERRIDE_CODES = ("CREW_REQUEST_STABILISE_FIRST", "ROAD_BLOCKED_OR_ETA_WRONG", "HOSPITAL_CALLED_NOT_ACCEPTING", "LOCAL_PROTOCOL", "OTHER")
+OVERRIDE_STATES = ("DISPATCHED", "ON_SCENE", "TRANSPORTING")
+
+
+def destination_of(doc):
+    a = doc.get("assignment") or {}
+    return a.get("destination_hospital_id") or (a.get("recommended") or {}).get("hospital_id")
+
+
+def override(c, incident_id, data, actor, at, hospital_ids):
+    doc = db.get_incident(c, incident_id)
+    if doc is None:
+        raise NotFound(incident_id)
+    if set(data) - {"to_hospital_id", "reason", "actor"}:
+        raise ValueError("override accepts only to_hospital_id and reason")
+    if data.get("reason") not in OVERRIDE_CODES:
+        raise ValueError("reason must be one of " + ", ".join(OVERRIDE_CODES))
+    to = data.get("to_hospital_id")
+    if to not in hospital_ids:
+        raise ValueError("to_hospital_id must be a known hospital")
+    log = doc["override_log"]
+    if log and log[-1]["to"] == to and log[-1]["reason"] == data["reason"] and destination_of(doc) == to:
+        return doc, False, [], None
+    if doc["status"] not in OVERRIDE_STATES or not doc.get("assignment"):
+        raise Conflict("invalid_transition", {"status": doc["status"], "action": "override"})
+    before = destination_of(doc)
+    if before == to:
+        raise ValueError("destination is already " + to)
+    entry = {"at": at, "by": actor, "field": "destination_hospital", "from": before, "to": to, "reason": data["reason"]}
+    log.append(entry)
+    old_prealert = doc["assignment"].get("prealert_hospital_id")
+    doc["assignment"].update({"status": "overridden", "destination_hospital_id": to, "override": entry, "prealert_hospital_id": to})
+    row = c.execute("SELECT assignment_id FROM t3_assignments WHERE incident_id=? ORDER BY n DESC", (incident_id,)).fetchone()
+    stored = json.loads(c.execute("SELECT doc FROM t3_assignments WHERE assignment_id=?", (row["assignment_id"],)).fetchone()["doc"])
+    stored.update({"status": "overridden", "destination_hospital_id": to, "override": entry})
+    c.execute("UPDATE t3_assignments SET status='overridden', updated_at=?, doc=? WHERE assignment_id=?", (at, json.dumps(stored), row["assignment_id"]))
+    if not db.save_incident(c, doc, at):
+        raise Conflict("version_conflict")
+    db.add_timeline(c, incident_id, at, "override", actor, doc["status"], doc["status"], doc["version"], {"from": before, "to": to, "reason": data["reason"]})
+    messages = [("incident.updated", contracts.operator_view(doc)), ("assignment.updated", stored)]
+    return doc, True, messages, old_prealert
+
+
 def act(c, incident_id, action, data, actor, at):
     doc = db.get_incident(c, incident_id)
     if doc is None:

@@ -5,7 +5,7 @@ import sqlite3
 from fastapi import FastAPI
 from starlette.responses import JSONResponse
 
-from theme3 import contracts, db, eta, incidents
+from theme3 import contracts, db, eta, incidents, seed
 from theme3.hub import Hubs, hospital_token
 
 PORT = 8100
@@ -84,6 +84,23 @@ def create_app():
         publish(messages)
         if applied and action == "accept":
             prealert(doc)
+        return JSONResponse({"incident": contracts.operator_view(doc), "applied": applied, "already_applied": not applied})
+
+    async def post_override(request):
+        incident_id = request.path_params["incident_id"]
+        data = await body(request)
+        ids = {h["id"] for h in seed.hospitals()}
+        with db.conn(write=True) as c:
+            doc, applied, messages, old = incidents.override(c, incident_id, data, actor_of(data), contracts.now(), ids)
+        publish(messages)
+        if applied:
+            at = contracts.now()
+            if old and old != data["to_hospital_id"]:
+                hubs.hospital(old).publish("prealert.cancelled", {"incident_id": incident_id})
+            hubs.hospital(data["to_hospital_id"]).publish("prealert.stage1", {
+                "incident_id": incident_id, "level": doc["level"], "crew_priority": doc["crew_priority"],
+                "mechanism": doc["mechanism"], "transfer_flag": None, "eta_from_scene_min": None, "simulated": True})
+            hubs.operator.publish("prealert.status", {"incident_id": incident_id, "hospital_id": data["to_hospital_id"], "stage": 1, "sent_at": at})
         return JSONResponse({"incident": contracts.operator_view(doc), "applied": applied, "already_applied": not applied})
 
     async def get_incidents(request):
@@ -169,6 +186,7 @@ def create_app():
     for name in ("confirm", "reject"):
         app.router.add_route("/t3/incidents/{incident_id}/" + name, post_action, methods=["POST"])
     app.router.add_route("/t3/incidents/{incident_id}/assignment/accept", post_action, methods=["POST"])
+    app.router.add_route("/t3/incidents/{incident_id}/assignment/override", post_override, methods=["POST"])
     app.router.add_route("/t3/incidents/{incident_id}/advance", post_action, methods=["POST"])
     app.router.add_route("/t3/snapshot", get_snapshot, methods=["GET"])
     app.router.add_route("/t3/health", get_health, methods=["GET"])
