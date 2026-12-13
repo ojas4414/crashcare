@@ -149,3 +149,18 @@ def test_real_seed_has_both_demo_cases():
     assert edge["reason_code"] == "cap_exceeded" and edge["transfer_flag"] is True and edge["eta_source"] == "precomputed"
     gain = rules.compare_destinations(incident(point="P040"), "P040", hospitals, m, {"dispatch_min": 8, "ambulance_eta_min": 5})
     assert gain["gain_m2_min"] > 0 and gain["cost_m3_min"] > 0
+
+
+def test_cache_does_not_change_results():
+    m = scene(10, 25)
+    cache = {}
+    plain = rules.assign(incident(), [], HOSPITALS, m)
+    assert rules.assign(incident(), [], HOSPITALS, m, cache=cache) == plain
+    assert rules.assign(incident(), [], HOSPITALS, m, cache=cache) == plain and len(cache) == 1
+    assert rules.assign(incident("P1"), [], HOSPITALS, m, cache=cache)["inputs"]["level_used"] == "RED" and len(cache) == 2
+
+
+def test_hospital_with_unknown_ed_is_never_a_destination():
+    unknown = dict(hosp("U", "T3"), ed_24x7="unknown")
+    a = rules.assign(incident(), [], [unknown, hosp("N", "T3"), hosp("C", "T2")], matrix({"S": {"U": 1, "N": 10, "C": 15}}))
+    assert a["nearest"]["hospital_id"] == "N"

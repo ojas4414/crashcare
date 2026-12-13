@@ -40,7 +40,7 @@ def pick(hospital, minutes):
 
 
 def choose_destination(colour, hospitals, from_scene, params, stabilise=False):
-    ranked = sorted((h for h in hospitals if h["tier"] in SELECTABLE and h["id"] in from_scene), key=lambda h: (from_scene[h["id"]], h["id"]))
+    ranked = sorted((h for h in hospitals if h["tier"] in SELECTABLE and h.get("ed_24x7", "yes") == "yes" and h["id"] in from_scene), key=lambda h: (from_scene[h["id"]], h["id"]))
     if not ranked:
         return None
     n = ranked[0]
@@ -102,18 +102,23 @@ def sentence(d, colour, stabilise):
             % (r["tier"], r["hospital_id"], diff, n["hospital_id"], n["tier"], caps["extra"], colour, tail))
 
 
-def decide(incident, scene_id, hospitals, eta_matrix, params):
+def decide(incident, scene_id, hospitals, eta_matrix, params, cache=None):
     p = merged(params)
     colour, stage = level_used(incident, p)
     stab = stabilise_first(incident, p)
+    key = (scene_id, colour, stab, p["mode"], repr(p["caps"]), repr(p["margin"]))
+    if cache is not None and key in cache:
+        return cache[key], p, colour, stage, stab
     from_scene = {h["id"]: eta_matrix["minutes"][scene_id][h["id"]] for h in hospitals if h["id"] in eta_matrix["minutes"].get(scene_id, {})}
     d = choose_destination(colour, hospitals, from_scene, p, stab)
     if d is None:
         return None, p, colour, stage, stab
-    capable = [h for h in hospitals if h["tier"] in ("T1", "T2") and h["id"] in from_scene]
+    capable = [h for h in hospitals if h["tier"] in ("T1", "T2") and h.get("ed_24x7", "yes") == "yes" and h["id"] in from_scene]
     if capable:
         d["capable_eta"] = min(from_scene[h["id"]] for h in capable)
     d["reason"] = sentence(d, colour, stab)
+    if cache is not None:
+        cache[key] = d
     return d, p, colour, stage, stab
 
 
@@ -127,9 +132,9 @@ def choose_ambulance(scene_id, ambulances, eta_matrix):
     return {"ambulance_id": best[0]["ambulance_id"], "eta_to_scene_min": round(best[1], 1)} if best else None
 
 
-def assign(incident, ambulances, hospitals, eta_matrix, params=None):
+def assign(incident, ambulances, hospitals, eta_matrix, params=None, cache=None):
     scene_id = incident["location"]["point_id"]
-    d, p, colour, stage, stab = decide(incident, scene_id, hospitals, eta_matrix, params)
+    d, p, colour, stage, stab = decide(incident, scene_id, hospitals, eta_matrix, params, cache)
     if d is None:
         return None
     nearest, rec = d["nearest"], d["recommended"]
@@ -153,13 +158,13 @@ def outcome(hospital_id, scene_id, depart, hospitals, eta_matrix, params):
     m3 = depart + minutes[scene_id][hospital_id]
     if by_id[hospital_id]["tier"] in ("T1", "T2"):
         return {"hospital_id": hospital_id, "m2_min": round(m3, 1), "m3_min": round(m3, 1)}
-    onward = [minutes[hospital_id][h["id"]] for h in hospitals if h["tier"] in ("T1", "T2") and h["id"] in minutes[hospital_id]]
+    onward = [minutes[hospital_id][h["id"]] for h in hospitals if h["tier"] in ("T1", "T2") and h.get("ed_24x7", "yes") == "yes" and h["id"] in minutes[hospital_id]]
     m2 = m3 + params["refer_delay_min"] + params["redispatch_min"] + min(onward) if onward else None
     return {"hospital_id": hospital_id, "m2_min": None if m2 is None else round(m2, 1), "m3_min": round(m3, 1)}
 
 
-def compare_destinations(incident, scene_point_id, hospitals, eta_matrix, params=None):
-    d, p, colour, stage, stab = decide(incident, scene_point_id, hospitals, eta_matrix, params)
+def compare_destinations(incident, scene_point_id, hospitals, eta_matrix, params=None, cache=None):
+    d, p, colour, stage, stab = decide(incident, scene_point_id, hospitals, eta_matrix, params, cache)
     if d is None:
         return None
     ts = incident.get("ts") or {}
