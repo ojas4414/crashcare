@@ -26,7 +26,7 @@ def figure_hits():
 
 
 COVERAGE = re.compile(r"(?<![\d,])\d{1,3} of (?:the )?\d{2,3}(?![\d,])(?! km)|(?<![\d,])\d{1,3} of (?:the )?\d{1,3} (?:hospitals|points|crash points|km|kilometres)|\d+ ?% of the (?:stretch|road|route|km)|\bP\d{3}\b", re.I)
-PUBLIC_NAMES = ("deck", "video", "slides", "pitch")
+PUBLIC_NAMES = ("deck", "video", "slides", "pitch", "demo-script")
 
 
 def public_files():
