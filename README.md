@@ -44,4 +44,5 @@ Ojas (solo builder).
 CrashCare is built on ClearPath, an earlier project by the same author; its original README is in [`docs/prior-work.md`](docs/prior-work.md). Baseline: git tag `clearpath-baseline`.
 - **Reused with disclosure:** ClearPath's dashboard and WebSocket code (patterns, adapted in `theme3/`).
 - **New:** everything under `theme3/`, built 11–19 Dec 2026.
-- _TODO: output of `git diff --stat clearpath-baseline`; detection pipeline origin, licence and commit; third-party licences._
+- **Detection prototype:** `theme3/detection/` (new code) uses Ultralytics YOLO (AGPL-3.0) as an **optional, separately installed** dependency. Weights are never committed or shipped; the demo needs neither. The prototype's origin, `video-platform` (own work, no licence file yet, commit recorded in `docs/eval-clips.md`), is a reference only; nothing was copied from it.
+- _TODO: output of `git diff --stat clearpath-baseline`; other third-party licences._
