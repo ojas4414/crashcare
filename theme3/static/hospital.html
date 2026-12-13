@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrashCare demo - hospital pre-alert screen</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="banner" role="banner">DEMO ONLY: hospital tiers are ASSUMED, not verified, and are not a rating of any hospital. Not for real dispatch.</div>
+<div class="bar">
+  <h1 id="title">Hospital pre-alerts</h1>
+  <div id="chips" class="row" aria-live="polite"></div>
+</div>
+<p class="hint" style="margin: .5em 1em">Stage 1 pre-alerts only: routing information, no patient details. All values are simulated.</p>
+<div id="cards" aria-live="polite"></div>
+<div class="footer">Drive times are free-flow estimates. No authentication in this demo.</div>
+<script src="common.js"></script>
+<script src="hospital.js"></script>
+</body>
+</html>

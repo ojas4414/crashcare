@@ -2,21 +2,27 @@ import json
 import os
 import re
 import sqlite3
+import uuid
 
 from fastapi import FastAPI
 from starlette.responses import JSONResponse
+from starlette.staticfiles import StaticFiles
 
-from theme3 import contracts, db, eta, incidents, seed
+from theme3 import contracts, db, eta, incidents, proposal, replay, seed
 from theme3.hub import Hubs, hospital_token
 
 PORT = 8100
+HERE = os.path.dirname(os.path.abspath(__file__))
+BANNER = "DEMO ONLY: hospital tiers are ASSUMED, not verified, and are not a rating of any hospital. Not for real dispatch."
 
 
 def create_app():
     db.init_db()
+    demo = os.environ.get("CRASHCARE_DEMO") == "1"
     hubs = Hubs()
     app = FastAPI(title="CrashCare theme3")
     app.state.hubs = hubs
+    prealerts = {}
 
     def snapshot():
         with db.conn() as c:
@@ -27,17 +33,24 @@ def create_app():
         for type, payload in messages:
             hubs.operator.publish(type, payload)
 
+    def send_prealert(hospital_id, doc, transfer_flag, at):
+        payload = {"incident_id": doc["incident_id"], "level": doc["level"], "crew_priority": doc["crew_priority"],
+                   "mechanism": doc["mechanism"], "transfer_flag": transfer_flag,
+                   "eta_from_scene_min": proposal.drive_minutes(doc, hospital_id), "sent_at": at, "simulated": True}
+        prealerts.setdefault(hospital_id, {})[doc["incident_id"]] = payload
+        hubs.hospital(hospital_id).publish("prealert.stage1", payload)
+
+    def cancel_prealert(hospital_id, incident_id):
+        prealerts.get(hospital_id, {}).pop(incident_id, None)
+        hubs.hospital(hospital_id).publish("prealert.cancelled", {"incident_id": incident_id})
+
     def prealert(doc):
         a = doc.get("assignment") or {}
         target = a.get("prealert_hospital_id")
         if not target:
             return
         at = contracts.now()
-        rec = a["recommended"]
-        hubs.hospital(target).publish("prealert.stage1", {
-            "incident_id": doc["incident_id"], "level": doc["level"], "crew_priority": doc["crew_priority"],
-            "mechanism": doc["mechanism"], "transfer_flag": a["transfer_flag"],
-            "eta_from_scene_min": rec["eta_min"] if rec["hospital_id"] == target else None, "simulated": True})
+        send_prealert(target, doc, a["transfer_flag"], at)
         hubs.operator.publish("prealert.status", {"incident_id": doc["incident_id"], "hospital_id": target, "stage": 1, "sent_at": at})
         with db.conn(write=True) as c:
             db.add_timeline(c, doc["incident_id"], at, "prealert", "system", None, None, doc["version"], {"hospital_id": target, "stage": 1})
@@ -52,7 +65,9 @@ def create_app():
 
     async def post_event(request):
         ev = contracts.validate_event(await body(request))
-        speed = float(request.headers.get("x-replay-speed", "1"))
+        return ingest(ev, float(request.headers.get("x-replay-speed", "1")))
+
+    def ingest(ev, speed):
         with db.conn(write=True) as c:
             doc, disposition, messages = incidents.ingest_event(c, ev, contracts.now(), speed)
         publish(messages)
@@ -97,10 +112,8 @@ def create_app():
         if applied:
             at = contracts.now()
             if old and old != data["to_hospital_id"]:
-                hubs.hospital(old).publish("prealert.cancelled", {"incident_id": incident_id})
-            hubs.hospital(data["to_hospital_id"]).publish("prealert.stage1", {
-                "incident_id": incident_id, "level": doc["level"], "crew_priority": doc["crew_priority"],
-                "mechanism": doc["mechanism"], "transfer_flag": None, "eta_from_scene_min": None, "simulated": True})
+                cancel_prealert(old, incident_id)
+            send_prealert(data["to_hospital_id"], doc, None, at)
             hubs.operator.publish("prealert.status", {"incident_id": incident_id, "hospital_id": data["to_hospital_id"], "stage": 1, "sent_at": at})
         return JSONResponse({"incident": contracts.operator_view(doc), "applied": applied, "already_applied": not applied})
 
@@ -118,6 +131,49 @@ def create_app():
             timeline = db.timeline(c, incident_id)
         return JSONResponse({"incident": contracts.operator_view(doc), "timeline": timeline,
                              "m1": incidents.m1(doc), "m2": incidents.m2(doc), "m3": incidents.m3(doc)})
+
+    def tier_label(tier):
+        return "assumed %s (counted as T2+ in v1)" % tier if tier == "T1" else "assumed " + tier
+
+    async def get_ui_config(request):
+        designated = {r["hospital_id"]: r["assumed_designated"] for r in seed.rows(seed.OVERLAY)}
+        hospitals = [{"id": h["id"], "name": h["name"], "lat": h["lat"], "lon": h["lon"], "tier_label": tier_label(h["tier"]),
+                      "assumed_capable": h["capable"], "designated": designated[h["id"]]} for h in seed.hospitals()]
+        points = [[k, v[0], v[1]] for k, v in sorted(seed.crash_points().items())]
+        return JSONResponse({"banner": BANNER, "demo": demo, "eta_source": eta_status(), "hospitals": hospitals,
+                             "crash_points": points, "tier_labels": {t: tier_label(t) for t in ("T1", "T2", "T3")},
+                             "eta_label": "free-flow estimate", "override_codes": list(incidents.OVERRIDE_CODES),
+                             "reject_codes": list(contracts.REJECT_REASONS), "crew_priorities": list(contracts.CREW_PRIORITIES)})
+
+    async def get_proposal(request):
+        incident_id = request.path_params["incident_id"]
+        with db.conn() as c:
+            doc = db.get_incident(c, incident_id)
+            proposed = proposal.propose(c, doc) if doc else None
+        if proposed is None:
+            raise incidents.NotFound(incident_id)
+        proposed["scene_point_id"] = proposal.scene_point(doc)
+        proposed["compare"] = proposal.compare(doc, proposed)
+        return JSONResponse(proposed)
+
+    async def get_route(request):
+        nodes = proposal.coordinates(seed.hospitals())
+        ids = [request.query_params.get("from"), request.query_params.get("to")]
+        if any(i not in nodes for i in ids):
+            raise incidents.NotFound("route")
+        return JSONResponse(eta.route(proposal.node(nodes, ids[0]), proposal.node(nodes, ids[1])))
+
+    async def get_tokens(request):
+        return JSONResponse({h["id"]: hospital_token(h["id"]) for h in seed.hospitals()})
+
+    async def post_case(request):
+        n = request.path_params["n"]
+        if n not in ("1", "2"):
+            raise incidents.NotFound("case")
+        with open(os.path.join(HERE, "data", "cases", "case%s.json" % n), encoding="utf-8") as f:
+            ev = replay.rebase([json.load(f)], contracts.now())[0]
+        ev["event_id"] = "%s-%s" % (ev["event_id"], uuid.uuid4().hex[:6])
+        return ingest(contracts.validate_event(ev), 1.0)
 
     async def get_snapshot(request):
         snap = snapshot()
@@ -148,8 +204,9 @@ def create_app():
 
     async def post_reset(request):
         data = await body(request)
-        ambulances = [contracts.validate_ambulance(a) for a in data.get("ambulances", [])]
+        ambulances = [contracts.validate_ambulance(a) for a in data.get("ambulances", seed.ambulances())]
         db.reset_all(ambulances)
+        prealerts.clear()
         hubs.operator.publish("snapshot", dict(snapshot(), epoch=hubs.operator.epoch))
         return JSONResponse({"reset": True, "ambulances": len(ambulances)})
 
@@ -161,7 +218,7 @@ def create_app():
         if ws.query_params.get("token") != hospital_token(hospital_id):
             await ws.close(code=1008)
             return
-        await hubs.hospital(hospital_id).serve(ws, lambda: {"prealerts": []}, {"hospital_id": hospital_id})
+        await hubs.hospital(hospital_id).serve(ws, lambda: {"prealerts": list(prealerts.get(hospital_id, {}).values())}, {"hospital_id": hospital_id})
 
     async def on_conflict(request, exc):
         return JSONResponse(dict(error=exc.code, **(exc.detail or {})), status_code=409)
@@ -193,7 +250,13 @@ def create_app():
     app.router.add_route("/t3/health", get_health, methods=["GET"])
     app.router.add_websocket_route("/ws/t3", ws_operator)
     app.router.add_websocket_route("/ws/t3/hospital/{hospital_id}", ws_hospital)
-    if os.environ.get("CRASHCARE_DEMO") == "1":
+    app.router.add_route("/t3/ui-config", get_ui_config, methods=["GET"])
+    app.router.add_route("/t3/incidents/{incident_id}/proposal", get_proposal, methods=["GET"])
+    app.router.add_route("/t3/route", get_route, methods=["GET"])
+    app.mount("/t3/ui", StaticFiles(directory=os.path.join(HERE, "static"), html=True), name="ui")
+    if demo:
+        app.router.add_route("/t3/demo/tokens", get_tokens, methods=["GET"])
+        app.router.add_route("/t3/demo/case/{n}", post_case, methods=["POST"])
         app.router.add_route("/t3/demo/reset", post_reset, methods=["POST"])
         app.router.add_route("/t3/demo/fault", post_fault, methods=["POST"])
     return app

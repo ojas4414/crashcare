@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "event_id": "demo-case-1",
+  "camera_id": "synthetic-cam-01",
+  "rule": "overlap_then_stationary",
+  "ts": "2026-12-13T10:00:05.200Z",
+  "detected_at": "2026-12-13T10:00:05.200Z",
+  "lat": null,
+  "lon": null,
+  "point_id": "P040",
+  "confidence": 0.8,
+  "severity_hint": "P2",
+  "snapshot_ref": null,
+  "clip_ref": null,
+  "source_clip": null,
+  "replayed": true,
+  "synthetic": true
+}

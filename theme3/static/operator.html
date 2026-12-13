@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrashCare demo - dispatcher decision screen</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="banner" role="banner">DEMO ONLY: hospital tiers are ASSUMED, not verified, and are not a rating of any hospital. Not for real dispatch.</div>
+<div class="bar">
+  <h1>Dispatcher decision screen</h1>
+  <div id="chips" class="row" aria-live="polite"></div>
+  <span class="grow"></span>
+  <div id="demo" class="row" hidden>
+    <button id="case1" type="button">Demo case 1</button>
+    <button id="case2" type="button">Demo case 2</button>
+    <button id="reset" type="button">Reset</button>
+    <select id="hospitalPick" aria-label="Hospital screen to open"></select>
+    <button id="openHospital" type="button">Open hospital screen</button>
+  </div>
+  <button id="export" type="button">Export incident log</button>
+</div>
+<div id="note" class="note" role="status" hidden></div>
+<main class="grid">
+  <section class="panel" aria-label="Incident queue">
+    <h2>Incident queue</h2>
+    <div id="queue"></div>
+  </section>
+  <section class="panel" aria-label="Decision panel">
+    <h2>Decision panel</h2>
+    <div id="decision"></div>
+  </section>
+  <section class="panel" aria-label="Timeline">
+    <h2>Timeline</h2>
+    <div id="timeline"></div>
+  </section>
+  <section class="panel wide" aria-label="Map">
+    <h2>Map (no tiles, nothing loaded from the internet)</h2>
+    <svg id="map" class="map" role="img" aria-label="Schematic map of the highway, hospitals, scene, ambulances and routes"></svg>
+    <p id="mapnote" class="hint"></p>
+    <p class="hint">Square marker: filled = assumed-capable, hollow = not. Triangle: ambulance (filled = busy). Red circle: scene. Dashed route = straight-line ESTIMATE.</p>
+    <p class="hint">&copy; OpenStreetMap contributors</p>
+  </section>
+</main>
+<div class="footer">All hospital tiers are assumptions for demonstration. Drive times are free-flow estimates, not live traffic. Durations marked simulated come from the demo clock.</div>
+<script src="common.js"></script>
+<script src="map.js"></script>
+<script src="operator.js"></script>
+</body>
+</html>
