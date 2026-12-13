@@ -1,0 +1,25 @@
+[
+  {
+    "schema_version": 1,
+    "event_id": "synthetic-cam-01-synth_collision_01-000130",
+    "camera_id": "synthetic-cam-01",
+    "rule": "overlap_then_stationary",
+    "ts": "2026-12-13T10:00:05.200Z",
+    "detected_at": "2026-12-13T10:00:05.200Z",
+    "lat": 17.3457,
+    "lon": 78.5522,
+    "point_id": null,
+    "confidence": 0.8,
+    "severity_hint": "P2",
+    "snapshot_ref": null,
+    "clip_ref": "eval/clips/synth_collision_01.mp4",
+    "source_clip": "eval/clips/synth_collision_01.mp4",
+    "replayed": true,
+    "detector": "ground_truth_boxes",
+    "impact_ts": "2026-12-13T10:00:03.600Z",
+    "vehicle_types": [
+      "car",
+      "car"
+    ]
+  }
+]
