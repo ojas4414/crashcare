@@ -39,7 +39,7 @@ Alert in --> Human confirms --> Capable-hospital match --> Route + pre-alert -->
 4. **Route and pre-alert:** OSRM routes; the hospital gets operational fields only (ETA, level, mechanism flags, possible-transfer flag).
 5. **Timeline:** one timestamped record for 108/112, NHAI and the hospital, giving three measures: M1 crash to dispatch, M2 crash to a capable hospital, and M3 crash to the first hospital, shown beside M2 because bypassing costs time. All are proxies for deaths.
 
-**Prior work disclosed.** CrashCare reuses the dashboard and WebSocket scaffolding of our earlier ClearPath project (baseline tagged `clearpath-baseline`) and the detection approach of our video-incident-platform. New work is in a separate `theme3/` service.
+**Prior work disclosed.** CrashCare builds on the design ideas of our earlier ClearPath project (baseline tagged `clearpath-baseline`): a WebSocket hub and a small database layer. The code was written again and no ClearPath code or page is copied; the detection approach comes from our video-incident-platform. New work is in a separate `theme3/` service.
 
 **Privacy.** No face or number-plate recognition or tracking; not for enforcement; no raw video stored; blurred snapshots only; retention is an ASSUMPTION to be set with the deployer. Compliance with the DPDP Act 2023 has not yet been checked.
 

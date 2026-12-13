@@ -263,3 +263,5 @@
 ## 2026-12-13: Day 6 decisions
 - **Decision:** (1) GREEN/P3 has no designation preference: removed from `problem.md` 2.3 rule 2 and Q8; `rules.py` already did not apply it, a test now pins it. (2) Simulator report extended (see report section 6); all new ranges are ASSUMPTION; detection break-even is a formula only; "over-triage not simulated" kept. (3) E28 (Tamil Nadu order) dropped: no claim, no further effort; the sentence about it was removed from the idea document. (4) Day 6 dashboard and hospital screen built with no external CDN; README reuse table states exactly what is copied from ClearPath.
 - **Owner:** Ojas (approved 2026-12-13).
+
+- **Day 6 disclosure outcome (2026-12-13):** a line comparison found no code copied from ClearPath (one shared standard idiom, `c.row_factory = sqlite3.Row`). The wording "reuses ClearPath's dashboard and WebSocket code" in CLAUDE.md, the architecture and earlier decisions is superseded: the README reuse table and the idea document now say the ideas were reused and the code rewritten. Open: the data name of H424 contains "trauma centre (new)" and appears beside "assumed T3" in the UI; review against the no-claims rule.
