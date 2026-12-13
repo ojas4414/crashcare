@@ -179,3 +179,10 @@ def test_hospital_with_unknown_ed_is_never_a_destination():
     unknown = dict(hosp("U", "T3"), ed_24x7="unknown")
     a = rules.assign(incident(), [], [unknown, hosp("N", "T3"), hosp("C", "T2")], matrix({"S": {"U": 1, "N": 10, "C": 15}}))
     assert a["nearest"]["hospital_id"] == "N"
+
+
+def test_green_has_no_designation_preference():
+    a = rules.assign(incident("P3"), [], [hosp("N", "T3"), hosp("D", "T3", True)], matrix({"S": {"N": 10, "D": 20}}))
+    assert a["recommended"]["hospital_id"] == "N" and a["reason_code"] == "green_nearest"
+    y = rules.assign(incident("P2"), [], [hosp("N", "T3"), hosp("D", "T2", True)], matrix({"S": {"N": 10, "D": 20}}))
+    assert y["recommended"]["hospital_id"] == "D"
