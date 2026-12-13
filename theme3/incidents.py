@@ -223,6 +223,7 @@ def ingest_event(c, ev, at, speed=1.0):
         finish_event(c, ev["event_id"], doc["incident_id"], "created")
         return doc, "created", [("incident.created", contracts.operator_view(doc))]
     doc["event_count"] += 1
+    doc["synthetic"] = doc.get("synthetic", False) or ev["synthetic"]
     if ev["severity_hint"] == "P2":
         doc["level"] = "P2"
     if ev["ts"] < doc["last_event_ts"]:

@@ -15,6 +15,7 @@
     "clip_ref": "eval/clips/synth_collision_01.mp4",
     "source_clip": "eval/clips/synth_collision_01.mp4",
     "replayed": true,
+    "synthetic": true,
     "detector": "ground_truth_boxes",
     "impact_ts": "2026-12-13T10:00:03.600Z",
     "vehicle_types": [

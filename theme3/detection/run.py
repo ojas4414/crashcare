@@ -65,6 +65,7 @@ def to_event(hit, clip, fps, spent, detector):
         "clip_ref": clip,
         "source_clip": clip,
         "replayed": True,
+        "synthetic": detector == "ground_truth_boxes",
         "detector": detector,
         "impact_ts": stamp(hit["impact_frame"] / fps),
         "vehicle_types": sorted(t.cls for t in tracks),

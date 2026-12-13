@@ -339,3 +339,14 @@ def test_merge_window_scales_with_replay_speed(client):
     far_in_time = event("cam07-a-5", ts="2026-12-13T10:01:00.000Z")
     r = client.post("/t3/events", json=far_in_time, headers={"X-Replay-Speed": "10"})
     assert r.status_code == 201 and r.json()["incident"]["incident_id"] != first
+
+
+def test_synthetic_flag_reaches_operator_view_and_survives_merge(client):
+    r = client.post("/t3/events", json=event("cam07-s-1", synthetic=True))
+    view = r.json()["incident"]
+    assert view["synthetic"] is True and view["replayed"] is True
+    r = client.post("/t3/events", json=event("cam07-s-2", ts="2026-12-13T10:00:02.000Z"))
+    assert r.json()["incident"]["synthetic"] is True
+    plain = client.post("/t3/events", json=event("cam09-p-1", point_id="P090", camera_id="cam09"))
+    assert plain.json()["incident"]["synthetic"] is False
+    assert client.post("/t3/incidents", json=call("call-s")).json()["incident"]["synthetic"] is False

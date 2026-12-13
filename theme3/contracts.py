@@ -14,7 +14,7 @@ VIEW_KEYS = (
     "schema_version", "incident_id", "source", "source_ref", "status", "level", "level_set_by",
     "location", "camera_id", "t0_basis", "ts", "crew_priority", "stabilise_first", "ambulance_id",
     "assignment", "first_hospital_id", "first_hospital_capable", "transfer", "override_log",
-    "reject_reason", "simulated_motion", "event_count", "mechanism", "casualty_count", "replayed", "version",
+    "reject_reason", "simulated_motion", "event_count", "mechanism", "casualty_count", "replayed", "synthetic", "version",
 )
 
 FORBIDDEN_KEYS = ("serious", "triage", "immediate_threat")
@@ -117,6 +117,7 @@ def validate_event(d):
         "clip_ref": _text(d, "clip_ref", False, 200),
         "source_clip": _text(d, "source_clip", False, 120),
         "replayed": bool(d.get("replayed", False)),
+        "synthetic": bool(d.get("synthetic", False)),
     }
 
 
@@ -181,7 +182,7 @@ def incident_from_event(ev, t_report):
         "ambulance_id": None, "assignment": None, "first_hospital_id": None, "first_hospital_capable": None,
         "transfer": {"needed": False, "to_hospital_id": None}, "override_log": [], "reject_reason": None,
         "simulated_motion": False, "event_count": 1, "mechanism": [], "casualty_count": None,
-        "replayed": ev["replayed"], "last_event_ts": ev["ts"], "version": 1,
+        "replayed": ev["replayed"], "synthetic": ev["synthetic"], "last_event_ts": ev["ts"], "version": 1,
     }
 
 
@@ -197,7 +198,7 @@ def incident_from_call(call, t_report):
         "stabilise_first": False, "ambulance_id": None, "assignment": None, "first_hospital_id": None,
         "first_hospital_capable": None, "transfer": {"needed": False, "to_hospital_id": None},
         "override_log": [], "reject_reason": None, "simulated_motion": False, "event_count": 1,
-        "mechanism": call["mechanism"], "casualty_count": call["casualty_count"], "replayed": False,
+        "mechanism": call["mechanism"], "casualty_count": call["casualty_count"], "replayed": False, "synthetic": False,
         "last_event_ts": None, "version": 1,
     }
 
