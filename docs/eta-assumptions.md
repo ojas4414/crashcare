@@ -4,7 +4,7 @@ Owner: geospatial-routing-engineer role, built by the main session. Applies to `
 
 ## What the matrix is
 - 159 nodes: 150 crash points `P000` to `P149` (1 km apart along the NH-65 stretch, from `theme3/scripts/cache/samples.csv`) and the 9 overlay hospitals (`data/hospital_tier_overlay.csv`, coordinates from `data/hospitals_nh65.csv`). All 25,122 directed pairs are present, including hospital-to-hospital (the transfer leg) and point-to-point (ambulance base to scene; bases are crash points, see `theme3/data/ambulances.csv`).
-- Built once, offline, by `theme3/scripts/build_eta.py` against the public OSRM demo server (`router.project-osrm.org`, car profile). Only coordinates of public hospitals and synthetic road points were sent. The demo server does not publish its OSM snapshot date, so none is claimed; the build date is in `meta.built`.
+- Built once, offline, by `theme3/scripts/build_eta.py` against the public OSRM demo server (`router.project-osrm.org`, car profile). Only coordinates of public hospitals and synthetic road points were sent. The demo server does not publish its OSM snapshot date, so none is claimed; the fetch date (2026-12-13) is in `meta.built`. Attribution "© OpenStreetMap contributors" goes in the README and the dashboard map footer.
 - Minutes, one decimal, directional as OSRM answers. Shipped as `theme3/data/eta_matrix.json`; no live OSRM client and no circuit breaker.
 
 ## Assumptions (all ASSUMPTION unless stated)

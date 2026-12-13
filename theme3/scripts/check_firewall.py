@@ -25,6 +25,28 @@ def figure_hits():
                     yield "%s:%d" % (path, number)
 
 
+COVERAGE = re.compile(r"(?<![\d,])\d{1,3} of (?:the )?\d{2,3}(?![\d,])(?! km)|\bP\d{3}\b", re.I)
+PUBLIC_NAMES = ("deck", "video", "slides", "pitch")
+
+
+def public_files():
+    for folder, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in SKIP and d not in ("theme3", "reviews", "impact")]
+        for name in files:
+            path = os.path.relpath(os.path.join(folder, name), ROOT).replace("\\", "/")
+            if not name.endswith((".md", ".txt", ".html")):
+                continue
+            if path in ("README.md", "docs/idea-doc.md") or any(w in name.lower() for w in PUBLIC_NAMES):
+                yield path
+
+
+def coverage_hits():
+    for path in public_files():
+        for number, line in enumerate(open(os.path.join(ROOT, path), encoding="utf-8", errors="ignore"), 1):
+            if COVERAGE.search(line):
+                yield "%s:%d" % (path, number)
+
+
 def gap_output():
     run = subprocess.run([sys.executable, os.path.join(ROOT, "theme3", "scripts", "nh65_gap.py")], capture_output=True, text=True, cwd=ROOT)
     return run.returncode, run.stdout
@@ -32,6 +54,7 @@ def gap_output():
 
 def main():
     bad = ["N-of-M-km figure outside problem.md 2.6: " + hit for hit in figure_hits()]
+    bad += ["overlay-derived coverage count in public text: " + hit for hit in coverage_hits()]
     source = open(os.path.join(ROOT, "theme3", "scripts", "nh65_gap.py"), encoding="utf-8").read()
     if re.search(r"overlay", source, re.I):
         bad.append("nh65_gap.py mentions the overlay")
