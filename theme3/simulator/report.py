@@ -37,6 +37,12 @@ def results_table(rows, regime, scenario, slices):
     return stamp(scenario, "Minutes from crash, serious casualties only, median / p90.") + "\n" + table(["regime", "slice", "arm", "n", "M1 dispatch", "M2 capable hospital", "M3 first hospital"], out)
 
 
+def paired(rows, arm, key):
+    base = rows["baseline"]
+    diffs = [b[key] - a[key] for b, a in zip(base, rows[arm]) if b[key] is not None and a[key] is not None]
+    return sum(diffs) / len(diffs) if diffs else None
+
+
 def build(seeds, crashes, sweep_seeds):
     w = sim.world()
     base = P.get(seeds=seeds, crashes=crashes)
@@ -78,6 +84,18 @@ def build(seeds, crashes, sweep_seeds):
             doc.append(results_table(sim.run(w, base, r, scen[name]), r, name, (("all hours", None),)))
     doc.append("The NHAI-rule regime drops the E3 mobilisation delay and clamps ambulance response to 10 min for the compliant share; with bases about 25 km apart the clamp changes little, so this regime is mostly \"no mobilisation delay\".\n")
     doc.append("Under the NHAI-rule regime on a stretch that already has ATMS-style alerts (`baseline_atms_alerts`), the detection-only arm adds about nothing; here that flag is off because it is unknown for NH-65.\n")
+
+    doc.append("## 3A. Four-arm split: what each feature adds to the baseline\n")
+    doc.append("Paired per crash (each crash is run through every arm with the same random draws), mean over serious casualties, minutes saved relative to the baseline arm; negative means later than the baseline. M1 is saved by detection; M2 is saved by matching; M3 is the cost of matching. The interaction is full minus the two single-feature savings; the two features act on different quantities, so it should be near zero.\n")
+    for r in sim.REGIMES:
+        rows = []
+        for arm in ("detection_only", "matching_only", "full"):
+            rows.append([arm] + [f(paired(shipped[r], arm, k), 2) for k in ("m1", "m2", "m3")])
+        inter = [f((paired(shipped[r], "full", k) or 0) - (paired(shipped[r], "detection_only", k) or 0) - (paired(shipped[r], "matching_only", k) or 0), 2) for k in ("m1", "m2", "m3")]
+        rows.append(["interaction (full - detection - matching)"] + inter)
+        doc.append(stamp("shipped", "Regime: %s. Mean minutes saved versus baseline." % r))
+        doc.append(table(["arm", "M1 saved", "M2 saved", "M3 saved (negative = cost)"], rows))
+    doc.append("Detection (an assumed coverage and recall) acts on M1 only; matching acts on M2 and M3 only. In this model M2 saved includes the M1 saving, so detection's M2 line equals its M1 line.\n")
 
     doc.append("## 4. Matching gain as a function of p\n")
     doc.append("For patients the rule actually moves (a capable hospital within the caps that is not the nearest emergency department), the simulation gives the mean M2 gain and mean M3 cost per patient. Expected effect at a chosen p = p x that per-patient mean (DERIVED). The row `simulated p` is what this scenario's assumed tiers produce; it is not a finding about NH-65.\n")
@@ -141,8 +159,48 @@ def build(seeds, crashes, sweep_seeds):
         rows.append([g, f(m["mean_gain"]), f(m["mean_cost"]), f(m["p_moved"], 2)])
     doc.append(stamp("shipped"))
     doc.append(table(["share wrongly called GREEN", "mean M2 gain", "mean M3 cost", "share moved"], rows))
+    doc.append("### 6.5 Bypass caps (A15): extra minutes allowed beyond the nearest emergency department\n")
+    rows = []
+    for extra in (15, 30, 45, 60):
+        caps = {"red": {"abs": 60, "extra": extra}, "yellow": {"abs": 60, "extra": extra}}
+        m = sim.matching(sim.run(w, dict(quick, caps=caps), "E3-calibrated", scen["shipped"]))
+        rows.append([extra, f(m["mean_gain"]), f(m["mean_cost"]), f(m["p_moved"], 2)])
+    doc.append(stamp("shipped", "The same extra-minutes cap is applied to RED and YELLOW; the 60-minute absolute cap is unchanged. Range is an ASSUMPTION."))
+    doc.append(table(["extra-minutes cap", "mean M2 gain", "mean M3 cost", "share moved"], rows))
+    doc.append("### 6.6 Designation margin (A16)\n")
+    rows = []
+    for margin in (0, 10, 20):
+        m = sim.matching(sim.run(w, dict(quick, margin={"red": margin, "yellow": margin}), "E3-calibrated", scen["shipped"]))
+        allcap = sim.matching(sim.run(w, dict(quick, margin={"red": margin, "yellow": margin}), "E3-calibrated", scen["all nearest-ED capable"]))
+        rows.append([margin, f(m["mean_gain"]), f(m["mean_cost"]), f(allcap["mean_gain"]), f(allcap["mean_cost"]), f(allcap["p_moved"], 2)])
+    doc.append(stamp("shipped and all nearest-ED capable", "Same margin for RED and YELLOW; GREEN has none. Range is an ASSUMPTION."))
+    doc.append(table(["margin (min)", "shipped: mean M2 gain", "shipped: mean M3 cost", "all-capable: mean M2 gain", "all-capable: mean M3 cost", "all-capable: share moved"], rows))
+    doc.append("In the all-capable scenario every move is the designated-hospital tie-break: it costs time and gains nothing, and it vanishes at margin 0.\n")
+    doc.append("### 6.7 Stabilise-and-refer delay D x transfer re-dispatch time (the transfer leg T_NC)\n")
+    rows = []
+    for D in (30, 90, 240):
+        row = [D]
+        for red in (0, 15, 30):
+            m = sim.matching(sim.run(w, dict(quick, refer_delay_min=float(D), redispatch_min=float(red)), "E3-calibrated", scen["shipped"]))
+            row.append(f(m["mean_gain"]))
+        rows.append(row)
+    doc.append(stamp("shipped", "Mean M2 gain over all serious casualties. Both ranges are ASSUMPTIONS (redispatch 0 is generous to the baseline).", d=False))
+    doc.append(table(["D (min)", "re-dispatch 0 min", "re-dispatch 15 min", "re-dispatch 30 min"], rows))
+    doc.append("### 6.8 Ambulance busy probability (A6) and scene time (A9)\n")
+    rows = []
+    for busy in (0.0, 0.15, 0.3):
+        res = sim.run(w, dict(quick, busy=busy), "E3-calibrated", scen["shipped"])
+        rows.append(["busy", busy, f(sim.summary(res["baseline"], "m2")["median"]), f(sim.summary(res["full"], "m2")["median"]), f(sim.summary(res["full"], "m3")["median"])])
+    for scene in (5.0, 12.0, 20.0):
+        res = sim.run(w, dict(quick, scene_min=scene), "E3-calibrated", scen["shipped"])
+        rows.append(["scene time", scene, f(sim.summary(res["baseline"], "m2")["median"]), f(sim.summary(res["full"], "m2")["median"]), f(sim.summary(res["full"], "m3")["median"])])
+    doc.append(stamp("shipped", "Median minutes. Ranges are ASSUMPTIONS."))
+    doc.append(table(["parameter", "value", "baseline M2 median", "full M2 median", "full M3 median"], rows))
+    doc.append("### 6.9 Detection break-even (formula only; no simulation)\n")
+    L, F_ = base["pipeline_latency_min"], sum(base["confirm_min"]) / 2
+    doc.append("The M1 saving from detection is approximately c x r x (R - L - F), where c is camera coverage, r recall, R the baseline reporting delay, L the pipeline latency and F the operator confirmation time. Detection helps only when R > L + F. With the assumed L = %.1f min and F = %.1f min (the middle of the assumed 1-2 min), R must exceed about %.1f min before any camera alert is earlier than the phone call. c, r, L, F and R are all ASSUMPTIONS because detection is not evaluated; on a stretch that already has ATMS-style alerts R is already short and the saving is close to zero. This is an algebraic statement, not a simulated result.\n" % (L, F_, L + F_))
     doc.append("## 7. What this does not show\n")
-    doc.append("- Outcomes. Minutes are not deaths. We do not claim any mortality or survival effect.\n- Any claim about a named hospital.\n- Detection performance: detection is not evaluated, so every detection result rests on assumed coverage and recall.\n- Over-triage: only serious casualties are simulated, so the cost of bypassing for a patient who did not need it is not simulated.\n- The benefit of a pre-alert (D is the same with and without it), crew capability (basic or advanced life support), en-route deterioration, and live hospital status such as diversion or a busy theatre (tiers are static assumptions).\n- The PM-RAHAT cashless benefit of a designated hospital; only the time cost of the tie-break appears.\n- Seed-to-seed spread: no confidence interval is reported.\n- Traffic, night speeds, westbound crashes, or an ambulance slower than free-flow.\n- Not yet in this report: S1 and S2 per arm, the split of the gain between detection and matching, the detection break-even, and sweeps over A6 (busy), A15 (caps), A16 (margin) and scene time.\n")
+    doc.append("- Outcomes. Minutes are not deaths. We do not claim any mortality or survival effect.\n- Any claim about a named hospital.\n- Detection performance: detection is not evaluated, so every detection result rests on assumed coverage and recall.\n- Over-triage: only serious casualties are simulated, so the cost of bypassing for a patient who did not need it is not simulated.\n- The benefit of a pre-alert (D is the same with and without it), crew capability (basic or advanced life support), en-route deterioration, and live hospital status such as diversion or a busy theatre (tiers are static assumptions).\n- The PM-RAHAT cashless benefit of a designated hospital; only the time cost of the tie-break appears.\n- Seed-to-seed spread: no confidence interval is reported.\n- Traffic, night speeds, westbound crashes, or an ambulance slower than free-flow.\n- Not in this report: S1 and S2 per arm, and ambulance cycle time per arm.\n")
     return "\n".join(doc)
 
 

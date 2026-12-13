@@ -139,6 +139,30 @@ The NHAI-rule regime drops the E3 mobilisation delay and clamps ambulance respon
 
 Under the NHAI-rule regime on a stretch that already has ATMS-style alerts (`baseline_atms_alerts`), the detection-only arm adds about nothing; here that flag is off because it is unknown for NH-65.
 
+## 3A. Four-arm split: what each feature adds to the baseline
+
+Paired per crash (each crash is run through every arm with the same random draws), mean over serious casualties, minutes saved relative to the baseline arm; negative means later than the baseline. M1 is saved by detection; M2 is saved by matching; M3 is the cost of matching. The interaction is full minus the two single-feature savings; the two features act on different quantities, so it should be near zero.
+
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Regime: E3-calibrated. Mean minutes saved versus baseline. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
+
+| arm | M1 saved | M2 saved | M3 saved (negative = cost) |
+|---|---|---|---|
+| detection_only | 2.52 | 2.52 | 2.52 |
+| matching_only | 0.00 | 42.34 | -3.02 |
+| full | 2.52 | 44.86 | -0.49 |
+| interaction (full - detection - matching) | 0.00 | 0.00 | 0.00 |
+
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Regime: NHAI-rule. Mean minutes saved versus baseline. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
+
+| arm | M1 saved | M2 saved | M3 saved (negative = cost) |
+|---|---|---|---|
+| detection_only | 2.52 | 2.52 | 2.52 |
+| matching_only | 0.00 | 42.34 | -3.02 |
+| full | 2.52 | 44.86 | -0.49 |
+| interaction (full - detection - matching) | 0.00 | 0.00 | 0.00 |
+
+Detection (an assumed coverage and recall) acts on M1 only; matching acts on M2 and M3 only. In this model M2 saved includes the M1 saving, so detection's M2 line equals its M1 line.
+
 ## 4. Matching gain as a function of p
 
 For patients the rule actually moves (a capable hospital within the caps that is not the nearest emergency department), the simulation gives the mean M2 gain and mean M3 cost per patient. Expected effect at a chosen p = p x that per-patient mean (DERIVED). The row `simulated p` is what this scenario's assumed tiers produce; it is not a finding about NH-65.
@@ -248,6 +272,56 @@ D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is
 | 0.1 | 41.5 | 3.0 | 0.46 |
 | 0.3 | 32.1 | 2.4 | 0.35 |
 
+### 6.5 Bypass caps (A15): extra minutes allowed beyond the nearest emergency department
+
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. The same extra-minutes cap is applied to RED and YELLOW; the 60-minute absolute cap is unchanged. Range is an ASSUMPTION. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
+
+| extra-minutes cap | mean M2 gain | mean M3 cost | share moved |
+|---|---|---|---|
+| 15 | 38.2 | 2.4 | 0.42 |
+| 30 | 41.5 | 3.0 | 0.46 |
+| 45 | 41.5 | 3.0 | 0.46 |
+| 60 | 41.5 | 3.0 | 0.46 |
+
+### 6.6 Designation margin (A16)
+
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped and all nearest-ED capable. Same margin for RED and YELLOW; GREEN has none. Range is an ASSUMPTION. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
+
+| margin (min) | shipped: mean M2 gain | shipped: mean M3 cost | all-capable: mean M2 gain | all-capable: mean M3 cost | all-capable: share moved |
+|---|---|---|---|---|---|
+| 0 | 41.7 | 2.8 | 0.0 | 0.0 | 0.00 |
+| 10 | 41.5 | 3.0 | -0.5 | 0.5 | 0.10 |
+| 20 | 41.1 | 3.5 | -2.5 | 2.5 | 0.23 |
+
+In the all-capable scenario every move is the designated-hospital tie-break: it costs time and gains nothing, and it vanishes at margin 0.
+
+### 6.7 Stabilise-and-refer delay D x transfer re-dispatch time (the transfer leg T_NC)
+
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Mean M2 gain over all serious casualties. Both ranges are ASSUMPTIONS (redispatch 0 is generous to the baseline).*
+
+| D (min) | re-dispatch 0 min | re-dispatch 15 min | re-dispatch 30 min |
+|---|---|---|---|
+| 30 | 16.3 | 22.6 | 28.9 |
+| 90 | 41.5 | 47.8 | 54.1 |
+| 240 | 104.5 | 110.8 | 117.1 |
+
+### 6.8 Ambulance busy probability (A6) and scene time (A9)
+
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Median minutes. Ranges are ASSUMPTIONS. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
+
+| parameter | value | baseline M2 median | full M2 median | full M3 median |
+|---|---|---|---|---|
+| busy | 0.0 | 85.0 | 55.4 | 54.0 |
+| busy | 0.15 | 87.2 | 57.0 | 55.5 |
+| busy | 0.3 | 96.8 | 59.3 | 57.8 |
+| scene time | 5.0 | 80.2 | 50.0 | 48.5 |
+| scene time | 12.0 | 87.2 | 57.0 | 55.5 |
+| scene time | 20.0 | 95.2 | 65.0 | 63.5 |
+
+### 6.9 Detection break-even (formula only; no simulation)
+
+The M1 saving from detection is approximately c x r x (R - L - F), where c is camera coverage, r recall, R the baseline reporting delay, L the pipeline latency and F the operator confirmation time. Detection helps only when R > L + F. With the assumed L = 0.5 min and F = 1.5 min (the middle of the assumed 1-2 min), R must exceed about 2.0 min before any camera alert is earlier than the phone call. c, r, L, F and R are all ASSUMPTIONS because detection is not evaluated; on a stretch that already has ATMS-style alerts R is already short and the saving is close to zero. This is an algebraic statement, not a simulated result.
+
 ## 7. What this does not show
 
 - Outcomes. Minutes are not deaths. We do not claim any mortality or survival effect.
@@ -258,4 +332,4 @@ D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is
 - The PM-RAHAT cashless benefit of a designated hospital; only the time cost of the tie-break appears.
 - Seed-to-seed spread: no confidence interval is reported.
 - Traffic, night speeds, westbound crashes, or an ambulance slower than free-flow.
-- Not yet in this report: S1 and S2 per arm, the split of the gain between detection and matching, the detection break-even, and sweeps over A6 (busy), A15 (caps), A16 (margin) and scene time.
+- Not in this report: S1 and S2 per arm, and ambulance cycle time per arm.
