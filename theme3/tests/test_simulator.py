@@ -59,7 +59,7 @@ def test_gain_per_moved_patient_rises_one_for_one_with_D(world):
 def test_scenarios_change_capability_only(world):
     hospitals = world["hospitals"]
     allcap = P.scenario("all nearest-ED capable", hospitals)
-    pess = P.scenario("pessimistic", hospitals)
+    pess = P.scenario("sparse capable hospitals", hospitals)
     assert all(h["capable"] for h in allcap) and [h["id"] for h in pess if h["capable"]] == list(P.EXTREMES)
     assert [h["id"] for h in allcap] == [h["id"] for h in hospitals]
     assert sim.matching(sim.run(world, small(), "E3-calibrated", allcap))["p_not_capable"] == 0

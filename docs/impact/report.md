@@ -16,47 +16,56 @@
 |---|---|---|---|
 | crashes | 1000 | N crashes per seed | problem.md 2.4 |
 | seeds | 20 | seeds | problem.md 2.4 |
-| serious_share | 0.4 | share of crashes with a serious casualty s (metrics are over serious casualties only) | ASSUMPTION A5; clinician Q11 sweeps 0.4 and 0.66 |
+| serious_share | 0.4 | share of crashes with a serious casualty s; changes no reported metric, because metrics are over serious casualties only | ASSUMPTION A5; sweep {0.4, 0.66} planned, not run |
 | report_median_day | 5.0 | median phone reporting delay, day (min) | ASSUMPTION A1; not measured in India |
-| report_median_night | 10.0 | median phone reporting delay, night 18:00-06:00 (min) | ASSUMPTION A1; swept {5, 10, 20, 30} |
+| report_median_night | 10.0 | median phone reporting delay, night 18:00-06:00 (min) | ASSUMPTION A1; swept {5, 10, 20, 30} in 6.2 |
 | report_sigma | 0.6 | log-normal spread of the reporting delay | ASSUMPTION |
 | handling_min | (2.0, 5.0) | call handling to dispatch, uniform (min) | ASSUMPTION A4; same in every arm |
 | confirm_min | (1.0, 2.0) | operator confirmation of a camera alert, uniform (min) | ASSUMPTION A3 |
 | pipeline_latency_min | 0.5 | camera pipeline latency (min) | ASSUMPTION; detection is not evaluated and latency was not measured |
-| coverage | 0.5 | camera coverage of the stretch c | ASSUMPTION A2; swept {0.25, 0.5, 1.0} |
+| coverage | 0.5 | camera coverage of the stretch c | ASSUMPTION A2; swept {0.25, 0.5, 1.0} in 6.2 |
 | recall | 0.7 | detection recall r | ASSUMPTION; detection is not evaluated, recall not measured |
 | baseline_atms_alerts | False | baseline already has ATMS-style camera alerts (NHAI-rule regime only) | ASSUMPTION; unknown for NH-65 |
 | atms_delay_min | 2.0 | reporting delay when ATMS-style alerts exist (min) | ASSUMPTION |
-| mobilisation_min | (5.0, 12.0) | ambulance mobilisation delay in the E3-calibrated regime, uniform (min) | ASSUMPTION, set so crash-to-scene lands near 25-35 min [E3] |
+| mobilisation_min | (5.0, 12.0) | ambulance mobilisation delay in the E3-calibrated regime, uniform (min) | ASSUMPTION, tuned so that crash-to-scene lands near 25-35 min [E3] |
 | nhai_share | 0.5 | share of crashes where the NHAI 10-minute response rule is met | ASSUMPTION A17; compliance is not reported anywhere we found |
-| busy | 0.15 | probability an ambulance is busy | ASSUMPTION A6; swept {0, 0.15, 0.3} |
+| busy | 0.15 | probability an ambulance is busy | ASSUMPTION A6; sweep {0, 0.15, 0.3} planned, not run |
 | no_ambulance_eta_min | 45.0 | ETA used if every ambulance is busy (min) | ASSUMPTION |
-| scene_min | 12.0 | scene time (min) | ASSUMPTION A9 (clinician Q7); sweep 5-20 |
-| entrapment_share | 0.1 | share of crashes with entrapment | ASSUMPTION |
+| scene_min | 12.0 | scene time (min) | ASSUMPTION A9 (clinician Q7); sweep 5-20 planned, not run |
+| entrapment_share | 0.1 | share of crashes with entrapment | ASSUMPTION (no A-number yet) |
 | entrapment_extra_min | 15.0 | extra scene time with entrapment (min) | ASSUMPTION A9 |
-| refer_delay_min | 90.0 | stabilise-and-refer delay D at a non-capable hospital (min) | ASSUMPTION A11; swept {30, 60, 120, 240} |
+| refer_delay_min | 90.0 | stabilise-and-refer delay D at a non-capable hospital (min); includes stabilisation time, which has clinical value in itself. M2 is arrival at a capable hospital, not the start of definitive care | ASSUMPTION A11; no Indian measurement; swept {30, 60, 120, 240} in 6.1 |
 | redispatch_min | 0.0 | re-dispatch time before an inter-hospital transfer (min) | ASSUMPTION; 0 is generous to the baseline |
-| stabilise_share | 0.05 | share where the crew reports an immediate threat (stabilise-first) | ASSUMPTION |
-| undertriage | 0.1 | share of serious casualties the crew wrongly calls GREEN | ASSUMPTION A14; swept {0, 0.1, 0.3} |
+| stabilise_share | 0.05 | share where the operator ticks stabilise-first (applies to serious casualties; reduces the matching gain) | ASSUMPTION; unanchored and not swept |
+| undertriage | 0.1 | share of serious casualties the crew calls GREEN; every other serious casualty is called RED (never YELLOW, so the RED cap applies to all) and crew recognition is otherwise perfect, which is optimistic; drawn per incident | ASSUMPTION A14; swept {0, 0.1, 0.3} in 6.4 |
 | use_crew_priority | True | destination uses the crew priority (else the alert level only) | design choice; false is used only in the A19 table |
-| phone_level | P2 | alert level given to phone-reported crashes | ASSUMPTION A19; swept {P1, P2, P3} |
-| caps | {'red': {'abs': 60, 'extra': 30}, 'yellow': {'abs': 60, 'extra': 20}} | bypass caps (abs min, extra min) RED / YELLOW | ASSUMPTION A15 (clinician Q3) |
-| margin | {'red': 10, 'yellow': 15} | designation margin (min) RED / YELLOW | ASSUMPTION A16 (clinician Q8) |
+| phone_level | P2 | alert level given to phone-reported crashes | ASSUMPTION A19; swept {P1, P2, P3} in 6.3 |
+| caps | {'red': {'abs': 60, 'extra': 30}, 'yellow': {'abs': 60, 'extra': 20}} | bypass caps (abs min, extra min) RED / YELLOW | ASSUMPTION A15 (clinician Q3); sweep planned, not run |
+| margin | {'red': 10, 'yellow': 15} | designation margin (min) RED / YELLOW | ASSUMPTION A16 (clinician Q8); sweep {0, 10, 20} planned, not run |
 
 ## 2. Calibration check
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Baseline arm, median minutes from crash to the ambulance reaching the scene.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Baseline arm, median minutes from crash to the ambulance reaching the scene. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | regime | median crash-to-scene (min) |
 |---|---|
 | E3-calibrated | 27.9 |
 | NHAI-rule | 18.7 |
 
-Regime E3-calibrated should land near 25-35 min [E3]: OK. Regime NHAI-rule is not expected to reach 10 min overall, because the 10-minute rule covers only ambulance response after dispatch and only the compliant share (A17); no compliance data exists.
+The E3-calibrated regime's mobilisation delay is tuned so that crash-to-scene lands near 25-35 min [E3]; this check therefore passes by construction (in range) and is not a validation. Regime NHAI-rule is not expected to reach 10 min overall, because the 10-minute rule covers only ambulance response after dispatch and only the compliant share (A17); no compliance data exists.
 
 ## 3. M1, M2 and M3 per arm and regime
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Minutes from crash, serious casualties only, median / p90.*
+**How to read these tables.** The M2 gain of the matching arms is roughly (share of patients moved for capability) x D, and D has no Indian measurement; the share moved is set by the 9 assumed tiers. Section 6.1 shows the gain growing with D and section 4 shows it as a function of p. Do not quote a row of this section on its own.
+
+Overlay scenarios:
+- **shipped**: the 9 assumed tiers in data/hospital_tier_overlay.csv
+- **all nearest-ED capable**: every hospital counted as T2 (nearest ED is always capable)
+- **sparse capable hospitals**: only the two hospitals at the ends of the stretch (H210, H428) are T2; the rest T3 (pessimistic about the hospital landscape, not about the system)
+
+The system looks best where the real hospital landscape is worst; we do not know which applies.
+
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Minutes from crash, serious casualties only, median / p90. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | regime | slice | arm | n | M1 dispatch | M2 capable hospital | M3 first hospital |
 |---|---|---|---|---|---|---|
@@ -73,7 +82,7 @@ Regime E3-calibrated should land near 25-35 min [E3]: OK. Regime NHAI-rule is no
 | E3-calibrated | night | matching_only | 3934 | 13.7 / 25.4 | 62.3 / 92.5 | 60.7 / 81.5 |
 | E3-calibrated | night | full | 3934 | 9.8 / 21.8 | 58.5 / 88.9 | 57.4 / 78.6 |
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Minutes from crash, serious casualties only, median / p90.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Minutes from crash, serious casualties only, median / p90. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | regime | slice | arm | n | M1 dispatch | M2 capable hospital | M3 first hospital |
 |---|---|---|---|---|---|---|
@@ -90,7 +99,7 @@ Regime E3-calibrated should land near 25-35 min [E3]: OK. Regime NHAI-rule is no
 | NHAI-rule | night | matching_only | 3934 | 13.7 / 25.4 | 53.2 / 82.0 | 51.8 / 70.9 |
 | NHAI-rule | night | full | 3934 | 9.8 / 21.8 | 49.3 / 77.3 | 48.1 / 67.9 |
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: all nearest-ED capable. Minutes from crash, serious casualties only, median / p90.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: all nearest-ED capable. Minutes from crash, serious casualties only, median / p90. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | regime | slice | arm | n | M1 dispatch | M2 capable hospital | M3 first hospital |
 |---|---|---|---|---|---|---|
@@ -99,7 +108,7 @@ Regime E3-calibrated should land near 25-35 min [E3]: OK. Regime NHAI-rule is no
 | E3-calibrated | all hours | matching_only | 7932 | 10.6 / 21.0 | 55.3 / 75.2 | 55.3 / 75.2 |
 | E3-calibrated | all hours | full | 7932 | 7.6 / 18.1 | 52.6 / 72.4 | 52.6 / 72.4 |
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: all nearest-ED capable. Minutes from crash, serious casualties only, median / p90.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: all nearest-ED capable. Minutes from crash, serious casualties only, median / p90. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | regime | slice | arm | n | M1 dispatch | M2 capable hospital | M3 first hospital |
 |---|---|---|---|---|---|---|
@@ -108,7 +117,7 @@ Regime E3-calibrated should land near 25-35 min [E3]: OK. Regime NHAI-rule is no
 | NHAI-rule | all hours | matching_only | 7932 | 10.6 / 21.0 | 45.9 / 64.7 | 45.9 / 64.7 |
 | NHAI-rule | all hours | full | 7932 | 7.6 / 18.1 | 43.2 / 61.4 | 43.2 / 61.4 |
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: pessimistic. Minutes from crash, serious casualties only, median / p90.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: sparse capable hospitals. Minutes from crash, serious casualties only, median / p90. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | regime | slice | arm | n | M1 dispatch | M2 capable hospital | M3 first hospital |
 |---|---|---|---|---|---|---|
@@ -117,7 +126,7 @@ Regime E3-calibrated should land near 25-35 min [E3]: OK. Regime NHAI-rule is no
 | E3-calibrated | all hours | matching_only | 7932 | 10.6 / 21.0 | 72.2 / 186.1 | 60.2 / 83.5 |
 | E3-calibrated | all hours | full | 7932 | 7.6 / 18.1 | 69.1 / 183.5 | 57.9 / 81.0 |
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: pessimistic. Minutes from crash, serious casualties only, median / p90.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: sparse capable hospitals. Minutes from crash, serious casualties only, median / p90. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | regime | slice | arm | n | M1 dispatch | M2 capable hospital | M3 first hospital |
 |---|---|---|---|---|---|---|
@@ -126,13 +135,15 @@ Regime E3-calibrated should land near 25-35 min [E3]: OK. Regime NHAI-rule is no
 | NHAI-rule | all hours | matching_only | 7932 | 10.6 / 21.0 | 62.3 / 176.7 | 51.1 / 73.1 |
 | NHAI-rule | all hours | full | 7932 | 7.6 / 18.1 | 59.4 / 174.1 | 48.6 / 70.7 |
 
+The NHAI-rule regime drops the E3 mobilisation delay and clamps ambulance response to 10 min for the compliant share; with bases about 25 km apart the clamp changes little, so this regime is mostly "no mobilisation delay".
+
 Under the NHAI-rule regime on a stretch that already has ATMS-style alerts (`baseline_atms_alerts`), the detection-only arm adds about nothing; here that flag is off because it is unknown for NH-65.
 
 ## 4. Matching gain as a function of p
 
 For patients the rule actually moves (a capable hospital within the caps that is not the nearest emergency department), the simulation gives the mean M2 gain and mean M3 cost per patient. Expected effect at a chosen p = p x that per-patient mean (DERIVED). The row `simulated p` is what this scenario's assumed tiers produce; it is not a finding about NH-65.
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Per-patient means among patients moved to a different hospital than the nearest ED.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Per-patient means among patients moved to a different hospital than the nearest ED. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | row | value | mean M2 gain, min | mean M3 cost, min |
 |---|---|---|---|
@@ -145,7 +156,7 @@ For patients the rule actually moves (a capable hospital within the caps that is
 | p = 0.30 |  | 27.6 | 2.0 |
 | p = 0.50 |  | 46.0 | 3.3 |
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: all nearest-ED capable. Per-patient means among patients moved to a different hospital than the nearest ED.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: all nearest-ED capable. Per-patient means among patients moved to a different hospital than the nearest ED. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | row | value | mean M2 gain, min | mean M3 cost, min |
 |---|---|---|---|
@@ -158,7 +169,7 @@ For patients the rule actually moves (a capable hospital within the caps that is
 | p = 0.30 |  | -1.3 | 1.3 |
 | p = 0.50 |  | -2.2 | 2.2 |
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: pessimistic. Per-patient means among patients moved to a different hospital than the nearest ED.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: sparse capable hospitals. Per-patient means among patients moved to a different hospital than the nearest ED. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | row | value | mean M2 gain, min | mean M3 cost, min |
 |---|---|---|---|
@@ -171,19 +182,19 @@ For patients the rule actually moves (a capable hospital within the caps that is
 | p = 0.30 |  | 33.4 | 3.6 |
 | p = 0.50 |  | 55.6 | 6.0 |
 
-Columns: the `share moved` row is per moved patient; the `p = x` rows are per serious casualty at that p. In the `all nearest-ED capable` scenario no patient is rerouted for capability; the moves that remain come from the designated-hospital tie-break, which costs time and gains nothing. p on NH-65 is unpublished. If p is x, the simulated gain is the p = x row.
+Columns: the `share moved` row is per moved patient; the `p = x` rows are per serious casualty at that p. In the `all nearest-ED capable` scenario no patient is rerouted for capability; the moves that remain come from the designated-hospital tie-break, which costs time and gains nothing. p on NH-65 is unpublished. If p is x and D is 90 min, the approximate simulated mean M2 gain is the p = x row (approximate: the tie-break moves stay fixed as p changes).
 
 ## 5. Break-even D
 
-D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is D + transfer leg - extra drive; the M3 cost is the extra drive. Break-even D is where the mean M2 gain per moved patient equals the mean M3 cost per moved patient; the D term applies only to moved patients whose nearest ED is not capable (the others are moved by the designated-hospital tie-break), so it is divided by that share. p cancels, because both scale with it. A negative value means the gain exceeds the cost even at D = 0 (the transfer leg alone repays the extra drive).
+D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is D + transfer leg - extra drive; the M3 cost is the extra drive. Break-even D is where the mean M2 gain per moved patient equals the mean M3 cost per moved patient; the D term applies only to moved patients whose nearest ED is not capable (the others are moved by the designated-hospital tie-break), so it is divided by that share. p cancels, because both scale with it. A negative value means the gain exceeds the cost even at D = 0 (the baseline drives to the nearest hospital and then back across the road to the capable one). Equal weighting of M2 gain and M3 cost is a convention for this table; the two minutes are not clinically equivalent.
 
 *SIMULATED, assumed tiers (9 hospitals). Overlay scenario: each row.*
 
-| overlay scenario | break-even D (min) |
-|---|---|
-| shipped | -1.7 |
-| all nearest-ED capable | n/a (no patient is moved) |
-| pessimistic | -9.3 |
+| overlay scenario | break-even D (min) | share of moved patients with M2 worse than baseline, D = 0 | same, D = 30 |
+|---|---|---|---|
+| shipped | none: gain exceeds cost for every D >= 0 (value -1.7) | 0.08 | 0.08 |
+| all nearest-ED capable | n/a (no patient is moved for capability) | 1.00 | 1.00 |
+| sparse capable hospitals | none: gain exceeds cost for every D >= 0 (value -9.3) | 0.00 | 0.00 |
 
 ## 6. Sweeps
 
@@ -201,14 +212,14 @@ D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is
 | all nearest-ED capable | 60 | -0.5 | 0.5 | 0.10 |
 | all nearest-ED capable | 120 | -0.5 | 0.5 | 0.10 |
 | all nearest-ED capable | 240 | -0.5 | 0.5 | 0.10 |
-| pessimistic | 30 | 21.2 | 4.9 | 0.41 |
-| pessimistic | 60 | 33.6 | 4.9 | 0.41 |
-| pessimistic | 120 | 58.4 | 4.9 | 0.41 |
-| pessimistic | 240 | 108.1 | 4.9 | 0.41 |
+| sparse capable hospitals | 30 | 21.2 | 4.9 | 0.41 |
+| sparse capable hospitals | 60 | 33.6 | 4.9 | 0.41 |
+| sparse capable hospitals | 120 | 58.4 | 4.9 | 0.41 |
+| sparse capable hospitals | 240 | 108.1 | 4.9 | 0.41 |
 
 ### 6.2 Detection: night reporting median x coverage (shipped; detection recall is an ASSUMPTION)
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Median M1 saving in minutes (baseline minus detection-only), all hours. Not measured; recall is assumed.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. Median M1 saving in minutes (baseline minus detection-only), all hours. Not measured; recall is assumed. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | night median report delay (min) | coverage 0.25 | coverage 0.5 | coverage 1.0 |
 |---|---|---|---|
@@ -219,7 +230,7 @@ D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is
 
 ### 6.3 Alert level for phone-reported crashes (A19), destination from the alert level only
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. No crew re-triage step; P3 sends the patient to the nearest ED.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. No crew re-triage step; P3 sends the patient to the nearest ED. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | phone alert level | mean M2 gain | mean M3 cost | share moved |
 |---|---|---|---|
@@ -229,7 +240,7 @@ D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is
 
 ### 6.4 Crew under-triage (A14)
 
-*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped.*
+*SIMULATED, assumed tiers (9 hospitals). Overlay scenario: shipped. At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement).*
 
 | share wrongly called GREEN | mean M2 gain | mean M3 cost | share moved |
 |---|---|---|---|
@@ -239,7 +250,12 @@ D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is
 
 ## 7. What this does not show
 
-- Outcomes. Minutes are not deaths; Indian evidence that shorter prehospital time alone lowers mortality is mixed.
+- Outcomes. Minutes are not deaths. We do not claim any mortality or survival effect.
 - Any claim about a named hospital.
-- Detection performance: detection is not evaluated, so every detection result above rests on assumed coverage and recall.
-- Traffic, night speeds, westbound crashes, hospital crowding, or an ambulance that is not free-flow.
+- Detection performance: detection is not evaluated, so every detection result rests on assumed coverage and recall.
+- Over-triage: only serious casualties are simulated, so the cost of bypassing for a patient who did not need it is not simulated.
+- The benefit of a pre-alert (D is the same with and without it), crew capability (basic or advanced life support), en-route deterioration, and live hospital status such as diversion or a busy theatre (tiers are static assumptions).
+- The PM-RAHAT cashless benefit of a designated hospital; only the time cost of the tie-break appears.
+- Seed-to-seed spread: no confidence interval is reported.
+- Traffic, night speeds, westbound crashes, or an ambulance slower than free-flow.
+- Not yet in this report: S1 and S2 per arm, the split of the gain between detection and matching, the detection break-even, and sweeps over A6 (busy), A15 (caps), A16 (margin) and scene time.

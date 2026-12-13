@@ -105,6 +105,7 @@ def matching(rows):
     n = len(mine)
     return {"n": n, "p_not_capable": len(unmatched) / n if n else None, "p_moved": len(moved) / n if n else None,
             "capability_share": (sum(1 for r in moved if not r["nearest_capable"]) / len(moved)) if moved else None,
+            "share_worse": (sum(1 for r in moved if r["gain"] is not None and r["gain"] < 0) / len(moved)) if moved else None,
             "gain_given_moved": mean(r["gain"] for r in moved), "cost_given_moved": mean(r["cost"] for r in moved),
             "mean_gain": mean(r["gain"] for r in mine), "mean_cost": mean(r["cost"] for r in mine)}
 

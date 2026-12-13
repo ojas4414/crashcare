@@ -19,8 +19,11 @@ def table(head, rows):
     return "\n".join(lines) + "\n"
 
 
-def stamp(scenario, extra=""):
-    return "*%s. Overlay scenario: %s.%s*\n" % (P.STAMP, scenario, (" " + extra) if extra else "")
+D_NOTE = "At stabilise-and-refer delay D = 90 min unless stated (ASSUMPTION A11, no Indian measurement)."
+
+
+def stamp(scenario, extra="", d=True):
+    return "*%s. Overlay scenario: %s.%s%s*\n" % (P.STAMP, scenario, (" " + extra) if extra else "", (" " + D_NOTE) if d else "")
 
 
 def results_table(rows, regime, scenario, slices):
@@ -61,15 +64,19 @@ def build(seeds, crashes, sweep_seeds):
     cal = [[r, sim.summary(shipped[r]["baseline"], "scene")["median"]] for r in sim.REGIMES]
     doc.append(stamp("shipped", "Baseline arm, median minutes from crash to the ambulance reaching the scene."))
     doc.append(table(["regime", "median crash-to-scene (min)"], [[a, f(b)] for a, b in cal]))
-    doc.append("Regime E3-calibrated should land near 25-35 min [E3]: %s. Regime NHAI-rule is not expected to reach 10 min overall, because the 10-minute rule covers only ambulance response after dispatch and only the compliant share (A17); no compliance data exists.\n" % ("OK" if 25 <= cal[0][1] <= 35 else "OUTSIDE the range; fix the parameters before using any comparison"))
+    doc.append("The E3-calibrated regime's mobilisation delay is tuned so that crash-to-scene lands near 25-35 min [E3]; this check therefore passes by construction (%s) and is not a validation. Regime NHAI-rule is not expected to reach 10 min overall, because the 10-minute rule covers only ambulance response after dispatch and only the compliant share (A17); no compliance data exists.\n" % ("in range" if 25 <= cal[0][1] <= 35 else "OUTSIDE the range; re-tune before using any comparison"))
 
     doc.append("## 3. M1, M2 and M3 per arm and regime\n")
+    doc.append("**How to read these tables.** The M2 gain of the matching arms is roughly (share of patients moved for capability) x D, and D has no Indian measurement; the share moved is set by the 9 assumed tiers. Section 6.1 shows the gain growing with D and section 4 shows it as a function of p. Do not quote a row of this section on its own.\n")
+    doc.append("Overlay scenarios:\n" + "\n".join("- **%s**: %s" % (k, v) for k, v in P.SCENARIOS.items()) + "\n")
+    doc.append("The system looks best where the real hospital landscape is worst; we do not know which applies.\n")
     slices = (("all hours", None), ("day", False), ("night", True))
     for r in sim.REGIMES:
         doc.append(results_table(shipped[r], r, "shipped", slices))
-    for name in ("all nearest-ED capable", "pessimistic"):
+    for name in ("all nearest-ED capable", "sparse capable hospitals"):
         for r in sim.REGIMES:
             doc.append(results_table(sim.run(w, base, r, scen[name]), r, name, (("all hours", None),)))
+    doc.append("The NHAI-rule regime drops the E3 mobilisation delay and clamps ambulance response to 10 min for the compliant share; with bases about 25 km apart the clamp changes little, so this regime is mostly \"no mobilisation delay\".\n")
     doc.append("Under the NHAI-rule regime on a stretch that already has ATMS-style alerts (`baseline_atms_alerts`), the detection-only arm adds about nothing; here that flag is off because it is unknown for NH-65.\n")
 
     doc.append("## 4. Matching gain as a function of p\n")
@@ -84,16 +91,21 @@ def build(seeds, crashes, sweep_seeds):
             rows.append(["p = %.2f" % p, "", f(p * m["gain_given_moved"]) if m["gain_given_moved"] is not None else "n/a",
                          f(p * m["cost_given_moved"]) if m["cost_given_moved"] is not None else "n/a"])
         doc.append(table(["row", "value", "mean M2 gain, min", "mean M3 cost, min"], rows))
-    doc.append("Columns: the `share moved` row is per moved patient; the `p = x` rows are per serious casualty at that p. In the `all nearest-ED capable` scenario no patient is rerouted for capability; the moves that remain come from the designated-hospital tie-break, which costs time and gains nothing. p on NH-65 is unpublished. If p is x, the simulated gain is the p = x row.\n")
+    doc.append("Columns: the `share moved` row is per moved patient; the `p = x` rows are per serious casualty at that p. In the `all nearest-ED capable` scenario no patient is rerouted for capability; the moves that remain come from the designated-hospital tie-break, which costs time and gains nothing. p on NH-65 is unpublished. If p is x and D is 90 min, the approximate simulated mean M2 gain is the p = x row (approximate: the tie-break moves stay fixed as p changes).\n")
 
     doc.append("## 5. Break-even D\n")
-    doc.append("D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is D + transfer leg - extra drive; the M3 cost is the extra drive. Break-even D is where the mean M2 gain per moved patient equals the mean M3 cost per moved patient; the D term applies only to moved patients whose nearest ED is not capable (the others are moved by the designated-hospital tie-break), so it is divided by that share. p cancels, because both scale with it. A negative value means the gain exceeds the cost even at D = 0 (the transfer leg alone repays the extra drive).\n")
+    doc.append("D is the stabilise-and-refer delay. For a patient the rule moves, the M2 gain is D + transfer leg - extra drive; the M3 cost is the extra drive. Break-even D is where the mean M2 gain per moved patient equals the mean M3 cost per moved patient; the D term applies only to moved patients whose nearest ED is not capable (the others are moved by the designated-hospital tie-break), so it is divided by that share. p cancels, because both scale with it. A negative value means the gain exceeds the cost even at D = 0 (the baseline drives to the nearest hospital and then back across the road to the capable one). Equal weighting of M2 gain and M3 cost is a convention for this table; the two minutes are not clinically equivalent.\n")
     rows = []
     for name in P.SCENARIOS:
         be = sim.break_even_d(w, base, scen[name])
-        rows.append([name, "n/a (no patient is moved)" if be is None else f(be)])
-    doc.append(stamp("each row"))
-    doc.append(table(["overlay scenario", "break-even D (min)"], rows))
+        worse = []
+        for D in (0, 30):
+            m = sim.matching(sim.run(w, dict(quick, refer_delay_min=float(D)), "E3-calibrated", scen[name]))
+            worse.append("n/a" if m["share_worse"] is None else f(m["share_worse"], 2))
+        shown = "n/a (no patient is moved for capability)" if be is None else ("none: gain exceeds cost for every D >= 0 (value %s)" % f(be) if be < 0 else f(be))
+        rows.append([name, shown, worse[0], worse[1]])
+    doc.append(stamp("each row", d=False))
+    doc.append(table(["overlay scenario", "break-even D (min)", "share of moved patients with M2 worse than baseline, D = 0", "same, D = 30"], rows))
 
     doc.append("## 6. Sweeps\n")
     doc.append("### 6.1 Matching: D x overlay scenario (E3-calibrated regime)\n")
@@ -102,7 +114,7 @@ def build(seeds, crashes, sweep_seeds):
         for D in (30, 60, 120, 240):
             m = sim.matching(sim.run(w, dict(quick, refer_delay_min=float(D)), "E3-calibrated", scen[name]))
             rows.append([name, D, f(m["mean_gain"]), f(m["mean_cost"]), f(m["p_moved"], 2)])
-    doc.append(stamp("each row", "Mean over all serious casualties."))
+    doc.append(stamp("each row", "Mean over all serious casualties.", d=False))
     doc.append(table(["overlay scenario", "D (min)", "mean M2 gain", "mean M3 cost", "share moved"], rows))
     doc.append("### 6.2 Detection: night reporting median x coverage (shipped; detection recall is an ASSUMPTION)\n")
     rows = []
@@ -130,7 +142,7 @@ def build(seeds, crashes, sweep_seeds):
     doc.append(stamp("shipped"))
     doc.append(table(["share wrongly called GREEN", "mean M2 gain", "mean M3 cost", "share moved"], rows))
     doc.append("## 7. What this does not show\n")
-    doc.append("- Outcomes. Minutes are not deaths; Indian evidence that shorter prehospital time alone lowers mortality is mixed.\n- Any claim about a named hospital.\n- Detection performance: detection is not evaluated, so every detection result above rests on assumed coverage and recall.\n- Traffic, night speeds, westbound crashes, hospital crowding, or an ambulance that is not free-flow.\n")
+    doc.append("- Outcomes. Minutes are not deaths. We do not claim any mortality or survival effect.\n- Any claim about a named hospital.\n- Detection performance: detection is not evaluated, so every detection result rests on assumed coverage and recall.\n- Over-triage: only serious casualties are simulated, so the cost of bypassing for a patient who did not need it is not simulated.\n- The benefit of a pre-alert (D is the same with and without it), crew capability (basic or advanced life support), en-route deterioration, and live hospital status such as diversion or a busy theatre (tiers are static assumptions).\n- The PM-RAHAT cashless benefit of a designated hospital; only the time cost of the tie-break appears.\n- Seed-to-seed spread: no confidence interval is reported.\n- Traffic, night speeds, westbound crashes, or an ambulance slower than free-flow.\n- Not yet in this report: S1 and S2 per arm, the split of the gain between detection and matching, the detection break-even, and sweeps over A6 (busy), A15 (caps), A16 (margin) and scene time.\n")
     return "\n".join(doc)
 
 
