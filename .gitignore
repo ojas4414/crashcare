@@ -15,3 +15,5 @@ docker_build.log
 
 theme3/t3.db*
 theme3/detection/*.pt
+
+dist/
