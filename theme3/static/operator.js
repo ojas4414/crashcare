@@ -528,6 +528,20 @@
       S.prealerts = {};
       CC.api("POST", "/t3/demo/reset", {}).then(function () { showNote(""); });
     });
+    var fault = $("fault");
+    function faultLabel() {
+      var on = CC.link.eta === "straightline";
+      fault.setAttribute("aria-pressed", on ? "true" : "false");
+      fault.textContent = "DEMO: fault injection (" + (on ? "ON: ETA matrix switched off" : "off") + ")";
+    }
+    fault.addEventListener("click", function () {
+      CC.api("POST", "/t3/demo/fault", { matrix_off: CC.link.eta !== "straightline" }).then(function (r) {
+        if (r.ok) { CC.link.eta = r.data.eta_source; faultLabel(); }
+        else { S.msg = { text: errorText(r), err: true }; renderDecision(); }
+      });
+    });
+    setInterval(faultLabel, 1000);
+    faultLabel();
     var pick = $("hospitalPick");
     CC.cfg.hospitals.forEach(function (h) { pick.appendChild(el("option", { value: h.id, text: h.id + " " + h.name })); });
     $("openHospital").addEventListener("click", function () {

@@ -49,7 +49,7 @@ Flow: alert in (camera event or operator-entered call) → operator confirms or 
 
 The rule (clinician-approved wording in [`docs/problem.md`](docs/problem.md) 2.3): for a RED or YELLOW incident go to the nearest assumed-capable (T2 or above) hospital if it is within 60 min and within 30 (RED) or 20 (YELLOW) min of the nearest emergency department; otherwise go to the nearest emergency department, flag transfer and pre-alert the capable one. GREEN goes to the nearest emergency department. A "stabilise first" tick by the operator always sends to the nearest. A designated (PM-RAHAT) hospital is preferred only among capable hospitals within a margin, never at the cost of a lower tier. All caps and margins are ASSUMPTIONS.
 
-**Failure demo.** With `CRASHCARE_DEMO=1`, `POST /t3/demo/fault {"matrix_off": true}` makes every ETA a straight-line estimate: the ETA SOURCE chip turns amber and reads ESTIMATE, `/t3/health` reports `eta_source: straightline`, and nothing else breaks. `{"matrix_off": false}` restores it. A matching test is in `theme3/tests/test_eta.py`.
+**Failure demo.** With `CRASHCARE_DEMO=1`, `POST /t3/demo/fault {"matrix_off": true}` makes every ETA a straight-line estimate: the ETA SOURCE chip turns amber and reads ESTIMATE, `/t3/health` reports `eta_source: straightline`, and nothing else breaks. `{"matrix_off": false}` restores it. The operator screen has a demo-only "DEMO: fault injection" button that does the same. A matching test is in `theme3/tests/test_eta.py`.
 
 ## 4. Setup and run
 Needs Python 3.12 (3.10 or later should work) and nothing else; the demo makes no network calls.

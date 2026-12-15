@@ -155,3 +155,13 @@ def test_static_pages_never_show_a_bare_tier_or_banned_words():
     for name in os.listdir(STATIC):
         text = open(os.path.join(STATIC, name), encoding="utf-8").read().lower()
         assert "secured" not in text and "scorecard" not in text and "ranking" not in text, name
+
+
+def test_fault_button_is_inside_the_hidden_demo_block_and_wired_only_in_demo_mode(client):
+    html = client.get("/t3/ui/operator.html").text
+    block = html[html.index('id="demo"'):html.index('id="export"')]
+    assert "hidden" in html[html.index('id="demo"'):html.index('id="demo"') + 40]
+    assert 'id="fault"' in block and "DEMO: fault injection" in block
+    js = client.get("/t3/ui/operator.js").text
+    assert js.index("function demoControls") < js.index('$("fault")') < js.index("CC.loadConfig()")
+    assert "/t3/demo/fault" in js and "matrix_off" in js
