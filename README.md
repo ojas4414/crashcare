@@ -121,7 +121,7 @@ The mean M2 gain over all serious casualties grows about 0.4 min per minute of D
 **Reliability gates (MEASURED, loopback, one machine, replayed and synthetic events; with this few samples a maximum is not a p99).** From [`docs/slo-results.md`](docs/slo-results.md): event to `incident.created` received: n = 30, p50 23 ms, max 74 ms (target 2 s); confirm to `assignment.proposed` received: n = 30, p50 38 ms, max 140 ms (target 1 s); 5 events posted during a 30 s database lock: 5 rows, 5 incidents, none lost or duplicated.
 
 ## 7. Demo and pitch links
-Demo video (2 min or less): VIDEO_LINK (script: [`docs/demo-script.md`](docs/demo-script.md)). Pitch deck (10 slides or fewer): DECK_LINK. PoC ZIP: the file submitted with this entry, built by `theme3/scripts/build_zip.py`, which refuses to build while VIDEO_LINK or DECK_LINK is still in this file.
+Demo video (2 min or less): VIDEO_LINK (script: [`docs/demo-script.md`](docs/demo-script.md)). Pitch deck (10 slides or fewer): DECK_LINK. PoC ZIP: the file submitted with this entry, built by `theme3/scripts/build_zip.py`, which refuses to build while the link placeholders above are still in this file.
 
 ## 8. Team
 Ojas (solo builder). The code was written with AI coding agents (Claude Code), directed and run by Ojas; see Credits and AI assistance below.
@@ -137,7 +137,7 @@ CrashCare is built on ClearPath, an earlier project by the same author; its orig
 |---|---|---|---|
 | WebSocket fan-out (`AlertHub` idea: one hub, a queue per client) | Rewritten from the idea; ClearPath's hub also carries a Bengaluru corridor rotation, so it is not shared | `theme3/hub.py` | `c75dbac` |
 | Database layer (`db.py`: one connection helper, SQLite) | Rewritten; SQLite only, own `t3_` tables; ClearPath code is not imported | `theme3/db.py` | `c75dbac` |
-| Dashboard (`index.html`: Leaflet map, Chart.js, WebSocket client) | Not used: written fresh as plain HTML, CSS and JS with a tile-free SVG map and no libraries, CDN, fonts or tiles | `theme3/static/` | Day 6 commit |
+| Dashboard (`index.html`: Leaflet map, Chart.js, WebSocket client) | Not used: written fresh as plain HTML, CSS and JS with a tile-free SVG map and no libraries, CDN, fonts or tiles | `theme3/static/` | `355c49f` |
 | Docker / Compose | Not used yet | n/a | n/a |
 | Detection (`video-platform`, own earlier work, no licence file yet) | Reference only; nothing copied | `theme3/detection/` | `59449ea` |
 | Incidents, rules, ETA, replay, proposal glue, simulator, hospital data, tests | New | `theme3/`, `data/` | `c75dbac` onwards |
