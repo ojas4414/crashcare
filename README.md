@@ -2,7 +2,7 @@
 
 **Unstop Road Safety Hackathon 2027 · Theme 03: Emergency Care that Saves Crash Victims**
 
-Routes seriously injured highway crash victims to the nearest hospital that can actually treat them, not just the nearest one, and keeps one shared timeline that 108/112, NHAI and the receiving hospital could all read. In v1 it is a single demo service; nothing is integrated with 108, 112 or NHAI.
+Routes seriously injured highway crash victims to the nearest hospital that can actually treat them, not just the nearest one, and keeps one timeline on the operator screen, designed to be shared with 108/112, NHAI and the receiving hospital. In v1 it is a single demo service: the hospital sees only a pre-alert card, and nothing is integrated with 108, 112 or NHAI.
 
 > **DEMO ONLY: hospital tiers are ASSUMED, not verified, and are not a rating of any hospital. Not for real dispatch.**
 
@@ -16,7 +16,7 @@ On non-urban national highways, a seriously injured crash survivor can lose time
 Full problem, metric, scope and evidence: [`docs/problem.md`](docs/problem.md).
 
 ## 2. Solution overview
-Alerts from several sources (designed to accept NHAI VIDES and 112 feeds; v1 has two sources, replayed camera events and operator-entered calls) → human confirmation → capable-hospital matching → ambulance routing (OSRM) → shared 108/112, NHAI and hospital timeline.
+Alerts from several sources (designed to accept NHAI VIDES and 112 feeds; v1 has two sources, replayed camera events and operator-entered calls, which go in through `POST /t3/incidents`; the screen has no call-entry form) → human confirmation → capable-hospital matching → ambulance routing (OSRM) → one timeline, designed to be shared with 108/112, NHAI and the hospital (v1: operator screen, plus a hospital pre-alert card).
 
 Novelty: NHAI says take victims to the nearest hospital; PM-RAHAT/112 points to the nearest designated hospital, and "designated" means AB PM-JAY empanelment or NHA designation (a payment status), not trauma capability. We define "capable", route seriously injured victims to the nearest capable hospital, and measure it.
 
@@ -52,7 +52,7 @@ The rule (clinician-approved wording in [`docs/problem.md`](docs/problem.md) 2.3
 **Failure demo.** With `CRASHCARE_DEMO=1`, `POST /t3/demo/fault {"matrix_off": true}` makes every ETA a straight-line estimate: the ETA SOURCE chip turns amber and reads ESTIMATE, `/t3/health` reports `eta_source: straightline`, and nothing else breaks. `{"matrix_off": false}` restores it. The operator screen has a demo-only "DEMO: fault injection" button that does the same. A matching test is in `theme3/tests/test_eta.py`.
 
 ## 4. Setup and run
-Needs Python 3.12 (3.10 or later should work) and nothing else; the demo makes no network calls.
+Tested on Python 3.12 (the clean run); other versions are untested. Needs nothing else; the demo makes no network calls.
 
 ```powershell
 git clone https://github.com/ojas4414/crashcare.git; cd crashcare
@@ -65,7 +65,7 @@ On Linux or macOS: `python3 -m venv .venv && . .venv/bin/activate`, `CRASHCARE_D
 
 In a browser open `http://127.0.0.1:8100/t3/ui/operator.html`, press **Reset**, then **Demo case 1** or **Demo case 2**, **Confirm**, **Accept assignment**. Use **Open hospital screen** (pick a hospital) in the top bar for the Stage-1 screen. To replay the shipped event file instead: `python -m theme3.replay theme3\data\events --url http://127.0.0.1:8100 --speed 1`.
 
-Other commands: `python -m theme3.simulator.report` (about 2 minutes; writes `docs/impact/report.md`), `python theme3\scripts\slo_check.py` (the SLO gates), `python theme3\scripts\check_clips.py` and `check_firewall.py` (the register and wording checks), `python theme3\scripts\clean_run.py` (builds the ZIP, extracts it, installs into a new venv, runs the tests and a replay). The ZIP builder (`build_zip.py`) needs OpenCV to regenerate the two synthetic clips; running the service does not.
+Other commands: `python -m theme3.simulator.report` (writes `docs/impact/report.md`), `python theme3\scripts\slo_check.py` (the SLO gates), `python theme3\scripts\check_clips.py` and `check_firewall.py` (the register and wording checks), `python theme3\scripts\clean_run.py` (builds the ZIP, extracts it, installs into a new venv, runs the tests and a replay). The ZIP builder (`build_zip.py`) needs OpenCV to regenerate the two synthetic clips; running the service does not.
 
 ## 5. Data and components
 
@@ -75,7 +75,7 @@ Other commands: `python -m theme3.simulator.report` (about 2 minutes; writes `do
 | Hospital tier overlay (9 hospitals) | `data/hospital_tier_overlay.csv` | Chosen by the project team | **ASSUMED**, only so that matching can be shown. Never copied into the hospital file. |
 | Ambulance bases (6) | `theme3/data/ambulances.csv` | Synthetic, about 25 km apart | **ASSUMPTION**; not real 108 or NHAI base locations. |
 | Travel-time matrix (159 nodes, 25,122 directed pairs) | `theme3/data/eta_matrix.json` | OSRM public demo server, car profile, free-flow, built once offline by `theme3/scripts/build_eta.py` | The matrix was fetched from the public OSRM demo server on 2026-12-13 (free-flow, car profile); the OSM snapshot date of that server is unknown. Optimistic for night travel and loaded ambulances; assumptions in [`docs/eta-assumptions.md`](docs/eta-assumptions.md). |
-| Crash events | `theme3/data/events/` | Replayed CrashEvent JSON | The shipped event comes from a synthetic clip's ground-truth boxes and is badged `replayed` and `synthetic`. |
+| Crash events | `theme3/data/events/` | Replayed CrashEvent JSON | The shipped event comes from a synthetic clip's ground-truth boxes and is badged `replayed` and `synthetic`. The two demo cases (`theme3/data/cases/`) are hand-written events with no source clip. |
 | Clips | `eval/clips/` (regenerated by `theme3/detection/make_synthetic.py`) | Two drawn synthetic clips | Register and licences: [`docs/eval-clips.md`](docs/eval-clips.md). No real footage. |
 
 **Components (all new, in `theme3/`):** `contracts.py` (event, incident and handoff shapes, hand validation), `db.py` (SQLite, six `t3_` tables), `incidents.py` (state machine, idempotent transitions, M1/M2/M3 timestamps), `hub.py` (operator and per-hospital WebSocket channels), `eta.py` and `seed.py` (matrix lookup, straight-line fallback, seed loading), `rules.py` (`assign()`, `choose_destination()`, `compare_destinations()`), `proposal.py` (glue from an incident to a proposal), `replay.py`, `app.py` (port 8100), `detection/` (offline prototype). `simulator/` (four arms, common random numbers; report in [`docs/impact/report.md`](docs/impact/report.md)); override and `route()` are in `app.py` and `eta.py`. The operator decision screen and the hospital Stage-1 screen are in `static/` (see [`docs/ui-notes.md`](docs/ui-notes.md); not browser-tested interactively).
@@ -107,22 +107,24 @@ Metrics: M1 crash to dispatch, M2 crash to a capable hospital, M3 crash to the f
 | all nearest-ED capable | -0.5 | -0.5 | -0.5 | -0.5 | 0.5 |
 | sparse capable hospitals (only the two end hospitals T2) | 21.2 | 33.6 | 58.4 | 108.1 | 4.9 |
 
-The M2 gain grows almost one-for-one with D, which is an assumption; and the system looks best where the real hospital landscape is worst, which we do not know.
+The mean M2 gain over all serious casualties grows about 0.4 min per minute of D (46% of serious casualties are moved in the shipped scenario), and D is an assumption; and the system looks best where the real hospital landscape is worst, which we do not know.
 
 **Where it fails or does not help**
 - **When the nearest emergency department is already capable** the rule moves no one for capability. In the all-capable scenario the only moves come from preferring a designated hospital, which costs time and gains nothing (the preference vanishes at margin 0).
 - **When the capable hospital is too far** (beyond the caps) the rule keeps the nearest emergency department, flags transfer and pre-alerts the capable one; the delay of the stabilise-and-refer step is then not avoided. The second demo case shows this.
 - **M3 gets later** for every patient who is bypassed past the nearest emergency department (3.0 min on average over all serious casualties in the shipped scenario).
 - **Detection** adds minutes only where nobody calls and only under assumed coverage and recall; it is not evaluated (the detector found 0 vehicles on the two synthetic clips).
+- **Night, rain, fog and rural roads.** Night is reported as a separate slice (report section 3), but its ETAs are free-flow, so night and loaded-ambulance speeds are optimistic; rain and fog are not modelled; no rural-road conditions were validated.
+- **Detection is not evaluated**, so every detection gain is an assumption; **free-flow ETAs** and **assumed tiers** (9 hospitals, chosen by us) mean every minute figure is conditional on them.
 - **Not simulated:** over-triage of patients who did not need a bypass, S1/S2 and ambulance cycle time, a pre-alert benefit, crew capability, live hospital status, the cashless benefit of a designated hospital, and any mortality effect. Minutes are not deaths.
 
 **Reliability gates (MEASURED, loopback, one machine, replayed and synthetic events; with this few samples a maximum is not a p99).** From [`docs/slo-results.md`](docs/slo-results.md): event to `incident.created` received: n = 30, p50 23 ms, max 74 ms (target 2 s); confirm to `assignment.proposed` received: n = 30, p50 38 ms, max 140 ms (target 1 s); 5 events posted during a 30 s database lock: 5 rows, 5 incidents, none lost or duplicated.
 
 ## 7. Demo and pitch links
-Demo video (2 min or less): link to be added at submission (script: [`docs/demo-script.md`](docs/demo-script.md)). Pitch deck (10 slides or fewer): link to be added at submission. PoC ZIP: built by `theme3/scripts/build_zip.py`; link to be added at submission.
+Demo video (2 min or less): VIDEO_LINK (script: [`docs/demo-script.md`](docs/demo-script.md)). Pitch deck (10 slides or fewer): DECK_LINK. PoC ZIP: the file submitted with this entry, built by `theme3/scripts/build_zip.py`, which refuses to build while VIDEO_LINK or DECK_LINK is still in this file.
 
 ## 8. Team
-Ojas (solo builder).
+Ojas (solo builder). The code was written with AI coding agents (Claude Code), directed and run by Ojas; see Credits and AI assistance below.
 
 ---
 
@@ -141,6 +143,17 @@ CrashCare is built on ClearPath, an earlier project by the same author; its orig
 | Incidents, rules, ETA, replay, proposal glue, simulator, hospital data, tests | New | `theme3/`, `data/` | `c75dbac` onwards |
 
 Third-party: map and hospital data © OpenStreetMap contributors (ODbL; `data/hospitals_nh65.csv` is a derived database and is shared under the same licence; the dashboard map footer carries the credit); OSRM public demo server for the one-off matrix build; **Ultralytics YOLO (AGPL-3.0) is an optional, separately installed dependency of the detection prototype only**; weights are never committed or shipped and the demo needs neither.
+
+## Credits and AI assistance
+- Map and hospital data: © OpenStreetMap contributors, ODbL.
+- Travel times: the OSRM public demo server, used once to build `theme3/data/eta_matrix.json` and `routes_demo.json` (derived from OpenStreetMap data, so the same ODbL credit applies).
+- Ultralytics YOLO (AGPL-3.0): optional, separately installed, detection prototype only; weights are not committed or shipped.
+- ClearPath: earlier project by the same author; design ideas only (see Prior work and reuse).
+- AI assistance: the code and documents were written with AI coding agents (Claude Code), directed and run by Ojas, who makes the decisions. Claims were checked by review passes saved in `docs/reviews/`.
+
+## Scalability and cost
+- **Scales:** the software, OSRM per state, the tier rule. **Does not scale by itself:** the hospital capability registry (manual verification), integration with each state's 108 operator, camera coverage outside ATMS, 24x7 operator attention, local protocols.
+- **Cost, no quotes obtained.** No licence fees. Hosting, DERIVED example: AWS t3.large (Mumbai) at USD 0.0896 an hour on demand ([price aggregator](https://www.doit.com/compute/spot/ap-south-1/t3.large), retrieved 2026-12-15, not AWS's own page) is 0.0896 x 24 x 365 / 12, about USD 65 a month per VM before storage, transfer and tax; OSRM sizing for a state is untested (ASSUMPTION). Hospital audit: 0.5 to 1 staff-day per hospital per round (ASSUMPTION); staff-day price, 108 integration, cameras and an extra operator seat are to be quoted.
 
 ## Privacy (design; retention and blurring are not built)
 Event metadata and blurred snapshots only; no face or number-plate tracking. In v1 no snapshot is stored and no blurring or purge code exists: the shipped events carry `snapshot_ref: null`. The design is a 24-hour retention for unconfirmed or rejected snapshots (demo value, ASSUMPTION A13; real values to be set with the deployer and checked against the DPDP Act, 2023). Operator and hospital channels carry no patient-level clinical detail: alert level, an incident-level crew priority, mechanism flags and ETAs only. Free text exists only in the call location label ("place or landmark only"); operator ids are restricted to `op1` to `op99`.

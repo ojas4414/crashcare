@@ -67,7 +67,7 @@ def main():
     state = {}
 
     def build():
-        run([sys.executable, os.path.join(ROOT, "theme3", "scripts", "build_zip.py")], ROOT)
+        run([sys.executable, os.path.join(ROOT, "theme3", "scripts", "build_zip.py"), "--allow-placeholders"], ROOT)
         return "%.1f MB" % (os.path.getsize(zip_path) / 1e6)
 
     def extract():

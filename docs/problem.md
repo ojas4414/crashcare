@@ -642,5 +642,8 @@ Status after Ojas's Day 1 decisions. The idea document is due end of Day 3 (13 D
 10. **Positioning:** complements Project Sanjeevani; reference model, not a partner. Applied in section 8.1.
 11. **Pilot sponsor:** state health department, with NHAI and 112 as data partners. Applied in section 8.1.
 
+### Decided 2026-12-15 (Ojas)
+12. **Unstop rules:** the Unstop page has no explicit prior-work or AI-use rule. It requires original work with every dataset, model, library and source credited, honest results including where the system fails (night, rain, rural), and everything shown in the video running from the repository. We disclose ClearPath reuse (README), credit all third-party data and software, and state that the code was written with AI coding agents (Claude Code) directed and run by Ojas.
+
 ### Still open
-1. **Unstop prior-work, IP and AI-use rules.** Ojas reads the logged-in Unstop page and records the answer.
+None.

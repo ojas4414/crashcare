@@ -24,7 +24,16 @@ def tracked_files():
             yield rel
 
 
+PLACEHOLDERS = ("VIDEO_LINK", "DECK_LINK")
+
+
 def main():
+    if "--allow-placeholders" not in sys.argv:
+        text = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+        left = [x for x in PLACEHOLDERS if x in text]
+        if left:
+            print("README.md still has placeholders: %s (use --allow-placeholders for a test build)" % ", ".join(left))
+            sys.exit(1)
     stage = tempfile.mkdtemp(prefix="crashcare_stage_")
     for rel in tracked_files():
         target = os.path.join(stage, rel)
