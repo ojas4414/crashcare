@@ -121,7 +121,7 @@ The mean M2 gain over all serious casualties grows about 0.4 min per minute of D
 **Reliability gates (MEASURED, loopback, one machine, replayed and synthetic events; with this few samples a maximum is not a p99).** From [`docs/slo-results.md`](docs/slo-results.md): event to `incident.created` received: n = 30, p50 23 ms, max 74 ms (target 2 s); confirm to `assignment.proposed` received: n = 30, p50 38 ms, max 140 ms (target 1 s); 5 events posted during a 30 s database lock: 5 rows, 5 incidents, none lost or duplicated.
 
 ## 7. Demo and pitch links
-Demo video (2 min or less): VIDEO_LINK (script: [`docs/demo-script.md`](docs/demo-script.md)). Pitch deck (10 slides or fewer): DECK_LINK. PoC ZIP: the file submitted with this entry, built by `theme3/scripts/build_zip.py`, which refuses to build while the link placeholders above are still in this file.
+Demo video (2 min or less): https://drive.google.com/drive/folders/1T6cuhUDY5CdEOfU8UvSv9uvjQglvZb_C?usp=sharing (script: [`docs/demo-script.md`](docs/demo-script.md)). Pitch deck (9 slides): [`docs/deck.pdf`](docs/deck.pdf) (https://github.com/ojas4414/crashcare/blob/main/docs/deck.pdf). PoC ZIP: the file submitted with this entry, built by `theme3/scripts/build_zip.py`, which refuses to build while a link placeholder is still in this file.
 
 ## 8. Team
 Ojas (solo builder). The code was written with AI coding agents (Claude Code), directed and run by Ojas; see Credits and AI assistance below.
