@@ -58,3 +58,33 @@ svg.map text { font: 13px system-ui, Arial, sans-serif; paint-order: stroke; str
 .qrow.flash { animation: flash 1.2s 1; }
 @keyframes flash { 0%, 100% { outline: 0 solid transparent; } 25%, 75% { outline: 6px solid var(--red); } }
 .qrow.flash { animation: flash 1.2s 1; }
+
+/* vibrant theme (colour only; levels keep red/amber/green) */
+body { background: linear-gradient(180deg, #eef4ff 0, #f6f0ff 100%) fixed; }
+.banner { background: linear-gradient(90deg, #12002e, #3b0a6d 55%, #12002e); border-bottom-color: #ffb300; }
+.bar { background: linear-gradient(90deg, #0b3d91, #1565c0 50%, #00897b); color: #fff; border-bottom: 3px solid #ffb300; }
+.bar .hint { color: #dbeafe; }
+.bar select, .bar button { border-color: #fff; }
+.chip { background: #e0f2f1; border-color: #00695c; color: #004d40; }
+.chip.warn { background: #ffb300; border-color: #7a5200; color: #000; }
+.chip.bad { background: #c62828; border-color: #7f0000; color: #fff; }
+.panel { background: #fff; border: 2px solid #c5cae9; border-top: 6px solid #3949ab; border-radius: 10px; box-shadow: 0 3px 10px rgba(57, 73, 171, .18); }
+.grid > :nth-child(2) .panel, .grid > section:nth-child(2) { border-top-color: #00897b; }
+.grid > :nth-child(3) .panel, .grid > section:nth-child(3) { border-top-color: #ef6c00; }
+h2, h3 { color: #1a237e; }
+button { border-color: #3949ab; background: #e8eaf6; color: #1a237e; border-radius: 8px; }
+button:hover:not(:disabled) { background: #c5cae9; }
+button.primary { background: linear-gradient(135deg, #1565c0, #6a1b9a); border-color: #311b92; box-shadow: 0 0 0 3px #ffb300; color: #fff; }
+button.primary:hover:not(:disabled) { background: linear-gradient(135deg, #0d47a1, #4a148c); }
+.badge { border-color: #6a1b9a; color: #4a148c; background: #f3e5f5; }
+.badge.sim { background: #b3e5fc; border-color: #0277bd; color: #01579b; }
+.qrow { border-radius: 8px; background: #fff; }
+.qrow[aria-pressed="true"] { background: #c5d9ff; border-color: #1565c0; }
+.compare th { background: #3949ab; color: #fff; }
+.compare th:nth-child(3) { background: #00897b; }
+.compare td, .compare th { border-color: #9fa8da; }
+.reason { border-left-color: #00897b; background: #e0f7f4; }
+.timeline tr:nth-child(even) { background: #ede7f6; }
+svg.map { background: #f1f8e9; border-color: #7cb342; border-radius: 8px; }
+.card { border-color: #1565c0; background: #fff; box-shadow: 0 3px 10px rgba(21, 101, 192, .2); }
+.note { background: #fff3cd; border-color: #ef6c00; }
